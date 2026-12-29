@@ -102,12 +102,22 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _openVideo() async {
-    final url = AppTheme.videoUrl.isNotEmpty
-        ? AppTheme.videoUrl
-        : "https://www.youtube.com/";
-    if (await canLaunchUrl(Uri.parse(url))) {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-    } else {
+    final url = AppTheme.videoUrl.trim();
+    if (url.isEmpty) {
+      _showFloatingMessage("Video link not set by admin");
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null) {
+      _showFloatingMessage("Invalid video link");
+      return;
+    }
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (_) {
       _showFloatingMessage("Cannot open video link");
     }
   }
@@ -210,7 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(width: 12),
                       const Expanded(
                         child: Text(
-                          "account khulte na parle ei khane click kore video dekhun",
+                          AppTheme.videoTitle,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,

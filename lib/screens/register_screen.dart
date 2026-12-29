@@ -39,7 +39,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         behavior: SnackBarBehavior.floating,
         backgroundColor: success ? const Color(0xFF143D14) : const Color(0xFF3D1414),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 2),
+        duration: const Duration(seconds: 3),
         content: Row(
           children: [
             Icon(success ? Icons.check_circle : Icons.error_outline,
@@ -54,19 +54,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // ডিভাইসের সব Gmail অ্যাকাউন্ট সুন্দর পপআপে দেখাবে
   Future<void> _selectGmailAccount() async {
     setState(() => loadingAccounts = true);
     try {
       final googleSignIn = GoogleSignIn(scopes: ['email']);
-      // আগের সাইন-ইন ক্লিয়ার করে সব অ্যাকাউন্ট দেখাবে
       await googleSignIn.signOut();
       final account = await googleSignIn.signIn();
       if (account != null && account.email.isNotEmpty) {
         setState(() => emailCtrl.text = account.email);
       }
     } catch (_) {
-      // কোনো সমস্যা হলে ম্যানুয়ালি টাইপ করার সুযোগ থাকবে
+      _showFloatingMessage("Could not load Gmail accounts");
     }
     if (mounted) setState(() => loadingAccounts = false);
   }
@@ -81,8 +79,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _showFloatingMessage("Please agree to Rules & Policy");
       return;
     }
-    if (username.isEmpty || email.isEmpty || phone.isEmpty || password.length < 4) {
-      _showFloatingMessage("Please fill all fields properly");
+    if (username.length < 5) {
+      _showFloatingMessage("Username must be at least 5 characters");
+      return;
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      _showFloatingMessage("Please enter a valid email");
+      return;
+    }
+    if (phone.length != 11) {
+      _showFloatingMessage("Phone number must be exactly 11 digits");
+      return;
+    }
+    if (password.length < 6) {
+      _showFloatingMessage("Password must be at least 6 characters");
       return;
     }
     if (password != confirmCtrl.text) {
@@ -103,7 +113,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (res['status'] == 'success') {
         _showFloatingMessage("Registration successful! Please login.", success: true);
-        await Future.delayed(const Duration(milliseconds: 900));
+        await Future.delayed(const Duration(milliseconds: 1200));
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
@@ -183,6 +193,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               _label("Email"),
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: loadingAccounts ? null : _selectGmailAccount,
                 child: Container(
                   decoration: BoxDecoration(
@@ -191,8 +202,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   child: Row(
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
                         child: Icon(Icons.email, color: AppTheme.primary),
                       ),
                       Expanded(
@@ -216,9 +227,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         )
                       else
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Icon(Icons.arrow_drop_down, color: Colors.white54),
+                        GestureDetector(
+                          onTap: loadingAccounts ? null : _selectGmailAccount,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 12),
+                            child: Icon(Icons.arrow_drop_down, color: Colors.white54),
+                          ),
                         ),
                     ],
                   ),

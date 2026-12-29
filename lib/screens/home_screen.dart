@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import 'welcome_notice.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,7 +17,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? user;
   List<dynamic> sliders = [];
-  Map<String, dynamic> categories = {'BR': [], 'SQUAD': []};
+  Map<String, dynamic> categories = {
+    'BR': [
+      {'title': 'BR SOLO', 'subtitle': 'Matches Live', 'image_url': ''},
+      {'title': 'BR DUO', 'subtitle': 'Matches Live', 'image_url': ''},
+    ],
+    'SQUAD': [
+      {'title': 'BR E-SPORTS', 'subtitle': 'Pro League', 'image_url': ''},
+      {'title': 'CS 4V4', 'subtitle': 'Clash Squad', 'image_url': ''},
+    ],
+  };
   int unread = 0;
   bool noticeShown = false;
   int _navIndex = 2;
@@ -26,24 +36,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _checkBanAndLoad();
+    _loadEverything();
   }
 
-  Future<void> _checkBanAndLoad() async {
-    // ১. ব্যান চেক
-    try {
-      final banRes = await ApiClient.get("check_ban.php?user_id=${ApiClient.userId}");
-      if (banRes['status'] == 'success' && banRes['is_banned'] == 1) {
-        _showBanDialog(banRes['ban_until'], banRes['ban_reason'] ?? '');
-        return; // ব্যান হলে হোম লোড হবে না
-      }
-    } catch (_) {}
-
-    // ২. ডাটা লোড
-    _refreshInBackground();
-  }
-
-  Future<void> _refreshInBackground() async {
+  Future<void> _loadEverything() async {
     try {
       final results = await Future.wait([
         ApiClient.get("info.php?user_id=${ApiClient.userId}"),
@@ -63,7 +59,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (homeRes['status'] == 'success') {
         sliders = homeRes['sliders'] ?? [];
-        categories = homeRes['categories'] ?? {'BR': [], 'SQUAD': []};
+        final cat = homeRes['categories'];
+        if (cat != null && cat is Map) {
+          if ((cat['BR'] ?? []).isNotEmpty || (cat['SQUAD'] ?? []).isNotEmpty) {
+            categories = {
+              'BR': cat['BR'] ?? [],
+              'SQUAD': cat['SQUAD'] ?? [],
+            };
+          }
+        }
       }
     } catch (_) {}
 
@@ -84,124 +88,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _showBanDialog(dynamic banUntil, String reason) {
-    final isTemp = banUntil != null && banUntil.toString().isNotEmpty;
-    DateTime? untilDate;
-    if (isTemp) {
-      try {
-        untilDate = DateTime.parse(banUntil.toString());
-      } catch (_) {}
-    }
-
-    Timer? timer;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setLocal) {
-          String remaining = "";
-          if (isTemp && untilDate != null) {
-            final diff = untilDate.difference(DateTime.now());
-            if (diff.isNegative) {
-              remaining = "00:00:00";
-              if (timer != null) timer!.cancel();
-            } else {
-              final h = diff.inHours.toString().padLeft(2, '0');
-              final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
-              final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
-              remaining = "$h:$m:$s";
-            }
-          }
-
-          if (timer == null && isTemp) {
-            timer = Timer.periodic(const Duration(seconds: 1), (_) {
-              if (mounted) setLocal(() {});
-            });
-          }
-
-          return Dialog(
-            backgroundColor: AppTheme.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: const BorderSide(color: Colors.redAccent, width: 1.5),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.redAccent.withOpacity(0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.block, color: Colors.redAccent, size: 42),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    "Account Banned",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                  const SizedBox(height: 12),
-                  if (reason.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.black26,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Column(
-                        children: [
-                          const Text("Reason:", style: TextStyle(color: Colors.white54, fontSize: 11)),
-                          const SizedBox(height: 4),
-                          Text(reason,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white, fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  if (isTemp)
-                    Text(
-                      "Temporary Ban — Unban in:\n$remaining",
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                          color: Colors.amber, fontSize: 16, fontWeight: FontWeight.bold),
-                    )
-                  else
-                    const Text(
-                      "Permanent Ban — Contact support for more info",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.redAccent, fontSize: 13),
-                    ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: () {
-                        if (timer != null) timer!.cancel();
-                        SystemNavigator.pop(); // অ্যাপ থেকে বের
-                      },
-                      child: const Text("Exit App", style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   void _copyId(String id) {
     Clipboard.setData(ClipboardData(text: id));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -209,9 +95,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // উন্নত _openMedia: canLaunchUrl ছাড়াও সরাসরি launchUrl চেষ্টা করবে
   Future<void> _openMedia(String url) async {
-    if (await canLaunchUrl(Uri.parse(url))) {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return;
+
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Invalid link")),
+      );
+      return;
+    }
+
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) {
+        // fallback: in-app browser
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Cannot open link")),
+        );
+      }
     }
   }
 
@@ -294,6 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 18),
 
+            // Sliders
             if (sliders.isNotEmpty)
               SizedBox(
                 height: 165,
@@ -303,31 +212,59 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPageChanged: (i) => setState(() => _currentSlide = i),
                   itemBuilder: (_, i) {
                     final s = sliders[i];
-                    final isVideo = s['media_type'] == 'video';
+                    final imgUrl = (s['media_url'] ?? '').toString();
+                    final videoUrl = (s['video_url'] ?? '').toString();
+
                     return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () {
-                      final url = (s['video_url'] ?? '').toString().isNotEmpty
-                          ? s['video_url']
-                          : s['media_url'];
-                      if (url != null && url.toString().isNotEmpty) {
-                        _openMedia(url.toString());
-                      }
-                    },
+                        // video_url থাকলে সেটি, নাহলে media_url
+                        final target = videoUrl.isNotEmpty ? videoUrl : imgUrl;
+                        _openMedia(target);
+                      },
                       child: Container(
                         margin: const EdgeInsets.only(right: 8),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
-                          image: !isVideo
-                              ? DecorationImage(image: NetworkImage(s['media_url']), fit: BoxFit.cover)
-                              : null,
-                          gradient: isVideo
-                              ? const LinearGradient(colors: [Color(0xFF071633), Color(0xFF1C2B6E)])
-                              : null,
+                          color: const Color(0xFF071633),
                         ),
-                        child: isVideo
-                            ? const Center(child: Icon(Icons.play_circle_fill, size: 56, color: Colors.white))
-                            : null,
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          children: [
+                            if (imgUrl.isNotEmpty)
+                              Positioned.fill(
+                                child: Image.network(
+                                  imgUrl,
+                                  fit: BoxFit.cover,
+                                  loadingBuilder: (_, child, prog) => prog == null
+                                      ? child
+                                      : Container(
+                                          color: const Color(0xFF071633),
+                                          child: const Center(
+                                            child: CircularProgressIndicator(
+                                                color: AppTheme.primary, strokeWidth: 2),
+                                          ),
+                                        ),
+                                  errorBuilder: (_, __, ___) => const Center(
+                                      child: Icon(Icons.image_not_supported, color: Colors.white38)),
+                                ),
+                              ),
+                            if (videoUrl.isNotEmpty)
+                              Positioned(
+                                right: 12, bottom: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white54),
+                                  ),
+                                  child: const Icon(Icons.play_arrow, color: Colors.white, size: 22),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -389,7 +326,13 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _navIndex,
-        onTap: (i) => setState(() => _navIndex = i),
+        onTap: (i) {
+          if (i == 4) {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()));
+          } else {
+            setState(() => _navIndex = i);
+          }
+        },
         backgroundColor: const Color(0xFF0A0A0A),
         selectedItemColor: AppTheme.primary,
         unselectedItemColor: Colors.white54,
@@ -469,6 +412,8 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
   @override
   Widget build(BuildContext context) {
     final c = widget.category;
+    final imgUrl = (c['image_url'] ?? '').toString();
+
     return GestureDetector(
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
@@ -498,22 +443,23 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                       end: Alignment.bottomRight,
                     ),
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.shield, size: 38, color: AppTheme.primary),
-                      const SizedBox(height: 6),
-                      Text(
-                        c['title'] ?? '',
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                    ],
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: imgUrl.isNotEmpty
+                      ? Image.network(imgUrl, fit: BoxFit.cover,
+                          loadingBuilder: (_, child, prog) => prog == null
+                              ? child
+                              : Container(
+                                  color: const Color(0xFF071738),
+                                  child: const Center(
+                                    child: SizedBox(
+                                      width: 22, height: 22,
+                                      child: CircularProgressIndicator(
+                                          color: AppTheme.primary, strokeWidth: 2),
+                                    ),
+                                  ),
+                                ),
+                          errorBuilder: (_, __, ___) => _fallbackIcon(c['title'] ?? ''))
+                      : _fallbackIcon(c['title'] ?? ''),
                 ),
               ),
               Expanded(
@@ -533,7 +479,7 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              c['subtitle'] ?? '',
+                              c['subtitle'] ?? 'Matches Live',
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 11, color: Colors.greenAccent),
                             ),
@@ -548,6 +494,25 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _fallbackIcon(String title) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.shield, size: 38, color: AppTheme.primary),
+        const SizedBox(height: 6),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+            letterSpacing: 1.0,
+          ),
+        ),
+      ],
     );
   }
 }
