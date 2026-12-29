@@ -91,7 +91,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+          ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : _filtered.isEmpty
               ? const Center(child: Text("No notifications", style: TextStyle(color: Colors.white54)))
               : ListView.builder(

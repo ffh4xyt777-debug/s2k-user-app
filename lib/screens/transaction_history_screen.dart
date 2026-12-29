@@ -93,7 +93,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
 
   Widget _tabView(String key) {
     if (_loading[key] == true && !_loaded[key]!) {
-      return const Center(child: CircularProgressIndicator(color: AppTheme.primary));
+      return Center(child: CircularProgressIndicator(color: AppTheme.primary));
     }
 
     final list = _data[key] ?? [];
