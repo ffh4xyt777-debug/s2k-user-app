@@ -1,4 +1,4 @@
-package com.s2ktour.user
+package com.s2ktour
 
 import io.flutter.embedding.android.FlutterActivity
 
