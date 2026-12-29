@@ -20,6 +20,7 @@ class AppTheme {
 
   // ভিডিও টিউটোরিয়াল ও ওয়েলকাম নোটিশ (Admin controlled)
   static String videoUrl = "";
+  static String supportLink = "https://t.me/s2ktoursupport";
   static String videoTitle = "account khulte na parle ei khane click kore video dekhun";
   static String welcomeTitle = "WELCOME NOTICE";
   static String welcomeText = "";
@@ -46,6 +47,7 @@ class AppTheme {
     splashText = parseHex(s['splash_text_color'], primary);
     accentText = primary;
     if (s['video_url'] != null) videoUrl = s['video_url'];
+    if (s['support_link'] != null && s['support_link'].toString().isNotEmpty) supportLink = s['support_link'];
     if (s['video_title'] != null && s['video_title'].toString().isNotEmpty) videoTitle = s['video_title'];
   }
 

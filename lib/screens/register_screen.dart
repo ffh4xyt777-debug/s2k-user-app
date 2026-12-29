@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
+import '../core/user_message.dart';
+import '../core/app_language.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -23,7 +24,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool obscure1 = true;
   bool obscure2 = true;
   bool busy = false;
-  bool loadingAccounts = false;
 
   Future<String> _getDeviceId() async {
     final plugin = DeviceInfoPlugin();
@@ -31,42 +31,91 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return android.id;
   }
 
-  void _showFloatingMessage(String msg, {bool success = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: success ? const Color(0xFF143D14) : const Color(0xFF3D1414),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 3),
-        content: Row(
+  void _toggleLanguage() async {
+    final newLang = AppLanguage.current == 'en' ? 'bn' : 'en';
+    await AppLanguage.setLanguage(newLang);
+    setState(() {});
+  }
+
+  void _showEmailSheet() {
+    final tempCtrl = TextEditingController(text: emailCtrl.text);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20, right: 20, top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(success ? Icons.check_circle : Icons.error_outline,
-                color: success ? Colors.greenAccent : Colors.redAccent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(msg, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
+            Row(
+              children: [
+                Icon(Icons.email, color: AppTheme.primary),
+                const SizedBox(width: 8),
+                Text(AppLanguage.t('email'),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: AppTheme.bg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: TextField(
+                controller: tempCtrl,
+                keyboardType: TextInputType.emailAddress,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  hintText: "example@gmail.com",
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  prefixIcon: Icon(Icons.alternate_email, color: AppTheme.primary),
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () {
+                  final email = tempCtrl.text.trim();
+                  if (email.isEmpty || !email.contains('@')) {
+                    UserMessage.show(context, "Please enter a valid email", type: 'error');
+                    return;
+                  }
+                  setState(() => emailCtrl.text = email);
+                  Navigator.pop(ctx);
+                },
+                child: const Text("Use This Email",
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text("Cancel", style: TextStyle(color: Colors.white54)),
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  Future<void> _selectGmailAccount() async {
-    setState(() => loadingAccounts = true);
-    try {
-      final googleSignIn = GoogleSignIn(scopes: ['email']);
-      await googleSignIn.signOut();
-      final account = await googleSignIn.signIn();
-      if (account != null && account.email.isNotEmpty) {
-        setState(() => emailCtrl.text = account.email);
-      }
-    } catch (_) {
-      _showFloatingMessage("Could not load Gmail accounts");
-    }
-    if (mounted) setState(() => loadingAccounts = false);
   }
 
   Future<void> _register() async {
@@ -76,27 +125,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final password = passCtrl.text;
 
     if (!agree) {
-      _showFloatingMessage("Please agree to Rules & Policy");
+      UserMessage.show(context, "Please agree to Rules & Policy", type: 'error');
       return;
     }
     if (username.length < 5) {
-      _showFloatingMessage("Username must be at least 5 characters");
+      UserMessage.show(context, "Username must be at least 5 characters", type: 'error');
       return;
     }
     if (email.isEmpty || !email.contains('@')) {
-      _showFloatingMessage("Please enter a valid email");
+      UserMessage.show(context, "Please enter a valid email", type: 'error');
       return;
     }
     if (phone.length != 11) {
-      _showFloatingMessage("Phone number must be exactly 11 digits");
+      UserMessage.show(context, "Phone number must be exactly 11 digits", type: 'error');
       return;
     }
     if (password.length < 6) {
-      _showFloatingMessage("Password must be at least 6 characters");
+      UserMessage.show(context, "Password must be at least 6 characters", type: 'error');
       return;
     }
     if (password != confirmCtrl.text) {
-      _showFloatingMessage("Passwords do not match");
+      UserMessage.show(context, "Passwords do not match", type: 'error');
       return;
     }
 
@@ -112,7 +161,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
 
       if (res['status'] == 'success') {
-        _showFloatingMessage("Registration successful! Please login.", success: true);
+        UserMessage.show(context, "Registration successful! Please login.", type: 'success');
         await Future.delayed(const Duration(milliseconds: 1200));
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -122,16 +171,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         );
       } else {
-        _showFloatingMessage(res['message'] ?? "Registration failed");
+        UserMessage.show(context, res['message'] ?? "Registration failed", type: 'error');
       }
     } catch (_) {
-      _showFloatingMessage("Server connection error");
+      UserMessage.show(context, "Server connection error", type: 'error');
     }
     if (mounted) setState(() => busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLanguage.t;
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -139,27 +189,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Column(
             children: [
+              // ভাষা পরিবর্তন বাটন
               Align(
                 alignment: Alignment.centerRight,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0E0E0E),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.language, size: 16, color: AppTheme.primary),
-                      const SizedBox(width: 6),
-                      const Text("Bangla", style: TextStyle(fontSize: 13, color: Colors.white70)),
-                    ],
+                child: GestureDetector(
+                  onTap: _toggleLanguage,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E0E0E),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.language, size: 16, color: AppTheme.primary),
+                        const SizedBox(width: 6),
+                        Text(t('lang_label'), style: const TextStyle(fontSize: 13, color: Colors.white70)),
+                      ],
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
 
+              // Logo
               Container(
                 width: 95, height: 95,
                 decoration: BoxDecoration(
@@ -175,26 +230,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 18),
 
               Text(
-                "Create an account",
+                t('create_account'),
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppTheme.accentText),
               ),
               const SizedBox(height: 6),
-              const Text("Start your journey with us", style: TextStyle(color: Colors.white54, fontSize: 14)),
+              Text(t('start_journey'), style: const TextStyle(color: Colors.white54, fontSize: 14)),
               const SizedBox(height: 24),
 
-              _label("Username"),
+              _label(t('username')),
               _input(
                 userCtrl,
-                "Enter your username",
+                t('enter_username'),
                 Icons.person,
                 inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
               ),
               const SizedBox(height: 14),
 
-              _label("Email"),
+              _label(t('email')),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: loadingAccounts ? null : _selectGmailAccount,
+                onTap: _showEmailSheet,
                 child: Container(
                   decoration: BoxDecoration(
                     color: AppTheme.card,
@@ -203,7 +258,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Row(
                     children: [
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Icon(Icons.email, color: AppTheme.primary),
                       ),
                       Expanded(
@@ -211,36 +266,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           controller: emailCtrl,
                           keyboardType: TextInputType.emailAddress,
                           style: const TextStyle(color: Colors.white),
-                          decoration: const InputDecoration(
-                            hintText: "Tap to select Gmail account",
-                            hintStyle: TextStyle(color: Colors.white38),
+                          decoration: InputDecoration(
+                            hintText: t('tap_gmail'),
+                            hintStyle: const TextStyle(color: Colors.white38),
                             border: InputBorder.none,
                           ),
                         ),
                       ),
-                      if (loadingAccounts)
-                        Padding(
-                          padding: EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: 18, height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
-                          ),
-                        )
-                      else
-                        GestureDetector(
-                          onTap: loadingAccounts ? null : _selectGmailAccount,
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 12),
-                            child: Icon(Icons.arrow_drop_down, color: Colors.white54),
-                          ),
+                      GestureDetector(
+                        onTap: _showEmailSheet,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Icon(Icons.arrow_drop_down, color: Colors.white54),
                         ),
+                      ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 14),
 
-              _label("Phone Number"),
+              _label(t('phone')),
               Container(
                 decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(12)),
                 child: Row(
@@ -263,9 +309,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           LengthLimitingTextInputFormatter(11),
                         ],
                         style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          hintText: "Enter 11-digit number",
-                          hintStyle: TextStyle(color: Colors.white38),
+                        decoration: InputDecoration(
+                          hintText: t('enter_phone'),
+                          hintStyle: const TextStyle(color: Colors.white38),
                           border: InputBorder.none,
                         ),
                       ),
@@ -275,10 +321,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 14),
 
-              _label("Password"),
+              _label(t('password')),
               _input(
                 passCtrl,
-                "Enter your password",
+                t('enter_password'),
                 Icons.lock,
                 obscure: obscure1,
                 suffix: IconButton(
@@ -288,10 +334,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 14),
 
-              _label("Confirm Password"),
+              _label(t('confirm_password')),
               _input(
                 confirmCtrl,
-                "Confirm your password",
+                t('confirm_password_hint'),
                 Icons.lock,
                 obscure: obscure2,
                 suffix: IconButton(
@@ -312,10 +358,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      "I agree to all Rules, Regulations and Policy",
-                      style: TextStyle(fontSize: 13, color: Colors.white70),
+                      t('agree_rules'),
+                      style: const TextStyle(fontSize: 13, color: Colors.white70),
                     ),
                   ),
                 ],
@@ -333,7 +379,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   onPressed: busy ? null : _register,
                   child: busy
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text("Register", style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                      : Text(t('register'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(height: 16),
@@ -341,10 +387,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text("Already have an account? ", style: TextStyle(color: Colors.white54)),
+                  Text(t('already_account'), style: const TextStyle(color: Colors.white54)),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
-                    child: Text("Sign In", style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
+                    child: Text(t('sign_in'), style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),

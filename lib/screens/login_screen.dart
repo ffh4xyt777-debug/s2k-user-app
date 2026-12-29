@@ -4,6 +4,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import '../core/push_service.dart';
+import '../core/user_message.dart';
+import '../core/app_language.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'home_screen.dart';
@@ -31,38 +33,16 @@ class _LoginScreenState extends State<LoginScreen> {
     passCtrl = TextEditingController(text: widget.prefillPass ?? '');
   }
 
-  void _showFloatingMessage(String msg, {bool success = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: success ? const Color(0xFF143D14) : const Color(0xFF3D1414),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 2),
-        content: Row(
-          children: [
-            Icon(
-              success ? Icons.check_circle : Icons.error_outline,
-              color: success ? Colors.greenAccent : Colors.redAccent,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                msg,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  void _toggleLanguage() async {
+    final newLang = AppLanguage.current == 'en' ? 'bn' : 'en';
+    await AppLanguage.setLanguage(newLang);
+    setState(() {});
   }
 
   Future<void> _login() async {
     final userInput = emailCtrl.text.trim();
     if (userInput.isEmpty || passCtrl.text.isEmpty) {
-      _showFloatingMessage("Please enter username and password");
+      UserMessage.show(context, AppLanguage.t('email_or_username') + ' & ' + AppLanguage.t('password'), type: 'error');
       return;
     }
 
@@ -84,8 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
           await PushService.init();
         } catch (_) {}
 
-        _showFloatingMessage("Login successful! Welcome ${name}", success: true);
-
+        UserMessage.show(context, "Login successful! Welcome ${name}", type: 'success');
         await Future.delayed(const Duration(milliseconds: 800));
         if (!mounted) return;
         Navigator.pushReplacement(
@@ -93,10 +72,10 @@ class _LoginScreenState extends State<LoginScreen> {
           MaterialPageRoute(builder: (_) => const HomeScreen()),
         );
       } else {
-        _showFloatingMessage(res['message'] ?? "Login failed");
+        UserMessage.show(context, res['message'] ?? "Login failed", type: 'error');
       }
     } catch (_) {
-      _showFloatingMessage("Server connection error");
+      UserMessage.show(context, "Server connection error", type: 'error');
     }
     if (mounted) setState(() => busy = false);
   }
@@ -104,26 +83,25 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _openVideo() async {
     final url = AppTheme.videoUrl.trim();
     if (url.isEmpty) {
-      _showFloatingMessage("Video link not set by admin");
+      UserMessage.show(context, "Video link not set by admin", type: 'info');
       return;
     }
     final uri = Uri.tryParse(url);
     if (uri == null) {
-      _showFloatingMessage("Invalid video link");
+      UserMessage.show(context, "Invalid video link", type: 'error');
       return;
     }
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok) {
-        await launchUrl(uri, mode: LaunchMode.platformDefault);
-      }
+      if (!ok) await launchUrl(uri, mode: LaunchMode.platformDefault);
     } catch (_) {
-      _showFloatingMessage("Cannot open video link");
+      UserMessage.show(context, "Cannot open video link", type: 'error');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = AppLanguage.t;
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -131,27 +109,32 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Column(
             children: [
+              // ভাষা পরিবর্তন বাটন
               Align(
                 alignment: Alignment.centerRight,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0E0E0E),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.language, size: 16, color: AppTheme.primary),
-                      const SizedBox(width: 6),
-                      const Text("Bangla", style: TextStyle(fontSize: 13, color: Colors.white70)),
-                    ],
+                child: GestureDetector(
+                  onTap: _toggleLanguage,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0E0E0E),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.language, size: 16, color: AppTheme.primary),
+                        const SizedBox(width: 6),
+                        Text(t('lang_label'), style: const TextStyle(fontSize: 13, color: Colors.white70)),
+                      ],
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 12),
 
+              // Logo
               Container(
                 width: 100, height: 100,
                 decoration: BoxDecoration(
@@ -177,7 +160,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 22),
 
               Text(
-                "Welcome Back",
+                t('welcome_back'),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -185,12 +168,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                "Sign in to continue your journey",
-                style: TextStyle(color: Colors.white54, fontSize: 14),
+              Text(
+                t('sign_in_journey'),
+                style: const TextStyle(color: Colors.white54, fontSize: 14),
               ),
               const SizedBox(height: 24),
 
+              // Video button
               GestureDetector(
                 onTap: _openVideo,
                 child: Container(
@@ -220,9 +204,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          AppTheme.videoTitle,
+                          AppTheme.videoTitle.isNotEmpty ? AppTheme.videoTitle : t('video_btn'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 13,
                             color: Colors.white,
                             fontWeight: FontWeight.w500,
@@ -235,7 +219,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 28),
 
-              _buildLabel("Email or Username"),
+              _buildLabel(t('email_or_username')),
               const SizedBox(height: 8),
               _buildInputField(
                 controller: emailCtrl,
@@ -248,7 +232,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 18),
 
-              _buildLabel("Password"),
+              _buildLabel(t('password')),
               const SizedBox(height: 8),
               _buildInputField(
                 controller: passCtrl,
@@ -281,7 +265,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      const Text("Remember Me", style: TextStyle(fontSize: 13)),
+                      Text(t('remember_me'), style: const TextStyle(fontSize: 13)),
                     ],
                   ),
                   GestureDetector(
@@ -293,7 +277,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       );
                     },
                     child: Text(
-                      "Forgot\nUsername or\nPassword?",
+                      t('forgot_password'),
                       textAlign: TextAlign.right,
                       style: TextStyle(
                         color: AppTheme.primary,
@@ -319,12 +303,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: busy ? null : _login,
                   child: busy
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Row(
+                      : Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text("Login", style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                            SizedBox(width: 8),
-                            Icon(Icons.arrow_forward, size: 20),
+                            Text(t('login'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward, size: 20),
                           ],
                         ),
                 ),
@@ -334,7 +318,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Text("Don't have an account? ", style: TextStyle(color: Colors.white54)),
+                  Text(t('no_account'), style: const TextStyle(color: Colors.white54)),
                   GestureDetector(
                     onTap: () {
                       Navigator.push(
@@ -343,7 +327,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       );
                     },
                     child: Text(
-                      "Sign Up",
+                      t('sign_up'),
                       style: TextStyle(
                         color: AppTheme.primary,
                         fontWeight: FontWeight.bold,

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'core/theme.dart';
 import 'core/api_client.dart';
+import 'core/app_language.dart';
 import 'screens/splash_screen.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiClient.init();
+  await AppLanguage.load();
   runApp(const S2KTourApp());
 }
 
