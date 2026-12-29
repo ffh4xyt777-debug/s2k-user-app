@@ -1,8 +1,9 @@
-import '../core/push_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
+import '../core/push_service.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
 import 'home_screen.dart';
@@ -10,7 +11,6 @@ import 'home_screen.dart';
 class LoginScreen extends StatefulWidget {
   final String? prefillUser;
   final String? prefillPass;
-
   const LoginScreen({super.key, this.prefillUser, this.prefillPass});
 
   @override
@@ -20,7 +20,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late TextEditingController emailCtrl;
   late TextEditingController passCtrl;
-  bool rememberMe = true; // Remember Me অটোমেটিক টিক থাকবে
+  bool rememberMe = true;
   bool obscurePass = true;
   bool busy = false;
 
@@ -31,36 +31,72 @@ class _LoginScreenState extends State<LoginScreen> {
     passCtrl = TextEditingController(text: widget.prefillPass ?? '');
   }
 
+  void _showFloatingMessage(String msg, {bool success = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: success ? const Color(0xFF143D14) : const Color(0xFF3D1414),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 2),
+        content: Row(
+          children: [
+            Icon(
+              success ? Icons.check_circle : Icons.error_outline,
+              color: success ? Colors.greenAccent : Colors.redAccent,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                msg,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _login() async {
+    final userInput = emailCtrl.text.trim();
+    if (userInput.isEmpty || passCtrl.text.isEmpty) {
+      _showFloatingMessage("Please enter username and password");
+      return;
+    }
+
     setState(() => busy = true);
     try {
       final res = await ApiClient.post("login.php", {
-        "username": emailCtrl.text.trim(),
+        "username": userInput,
         "password": passCtrl.text,
       });
 
       if (res['status'] == 'success' || res['success'] == true) {
         final user = res['user'] ?? res['data'] ?? {};
         final id = int.tryParse(user['id']?.toString() ?? '0') ?? 0;
-        final name = user['username'] ?? emailCtrl.text.trim();
+        final name = user['username'] ?? userInput;
         final s2kId = user['s2k_id']?.toString() ?? (id > 0 ? "#$id" : "#0");
 
         await ApiClient.saveUser(id, name, s2kId);
+        try {
+          await PushService.init();
+        } catch (_) {}
+
+        _showFloatingMessage("Login successful! Welcome ${name}", success: true);
+
+        await Future.delayed(const Duration(milliseconds: 800));
         if (!mounted) return;
-        try { await PushService.init(); } catch (_) {}
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomeScreen()),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? "Login failed")),
-        );
+        _showFloatingMessage(res['message'] ?? "Login failed");
       }
     } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Server connection error")),
-      );
+      _showFloatingMessage("Server connection error");
     }
     if (mounted) setState(() => busy = false);
   }
@@ -72,9 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (await canLaunchUrl(Uri.parse(url))) {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Cannot open video link")),
-      );
+      _showFloatingMessage("Cannot open video link");
     }
   }
 
@@ -87,7 +121,6 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Column(
             children: [
-              // Top Right Language Button (Design অনুযায়ী)
               Align(
                 alignment: Alignment.centerRight,
                 child: Container(
@@ -109,10 +142,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Centered Glowing Logo
               Container(
-                width: 100,
-                height: 100,
+                width: 100, height: 100,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: const Color(0xFF061A36),
@@ -135,7 +166,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 22),
 
-              // Welcome Back
               Text(
                 "Welcome Back",
                 style: TextStyle(
@@ -151,7 +181,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Video Tutorial Banner (Clickable)
               GestureDetector(
                 onTap: _openVideo,
                 child: Container(
@@ -171,8 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Row(
                     children: [
                       Container(
-                        width: 34,
-                        height: 34,
+                        width: 34, height: 34,
                         decoration: const BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
@@ -197,7 +225,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 28),
 
-              // Email or Username Field
               _buildLabel("Email or Username"),
               const SizedBox(height: 8),
               _buildInputField(
@@ -205,10 +232,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 hint: "",
                 icon: Icons.person,
                 keyboardType: TextInputType.emailAddress,
+                inputFormatters: [
+                  FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                ],
               ),
               const SizedBox(height: 18),
 
-              // Password Field
               _buildLabel("Password"),
               const SizedBox(height: 8),
               _buildInputField(
@@ -216,6 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 hint: "",
                 icon: Icons.lock,
                 obscure: obscurePass,
+                inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
                 suffix: IconButton(
                   icon: Icon(
                     obscurePass ? Icons.visibility_off : Icons.visibility,
@@ -226,15 +256,13 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Remember Me & Forgot Password
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
                       SizedBox(
-                        width: 24,
-                        height: 24,
+                        width: 24, height: 24,
                         child: Checkbox(
                           value: rememberMe,
                           activeColor: AppTheme.primary,
@@ -269,7 +297,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 26),
 
-              // Login Button
               SizedBox(
                 width: double.infinity,
                 height: 54,
@@ -294,7 +321,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Sign Up Link
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -326,10 +352,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildLabel(String text) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 13, color: Colors.white70),
-      ),
+      child: Text(text, style: const TextStyle(fontSize: 13, color: Colors.white70)),
     );
   }
 
@@ -340,6 +363,7 @@ class _LoginScreenState extends State<LoginScreen> {
     bool obscure = false,
     TextInputType keyboardType = TextInputType.text,
     Widget? suffix,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return Container(
       decoration: BoxDecoration(
@@ -350,6 +374,7 @@ class _LoginScreenState extends State<LoginScreen> {
         controller: controller,
         obscureText: obscure,
         keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: hint,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
+import '../core/push_service.dart';
 import 'login_screen.dart';
 import 'home_screen.dart';
 
@@ -18,6 +19,7 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _rotationController;
   Timer? _textTimer;
   int _statusIndex = 0;
+  bool _permissionAsked = false;
 
   final List<String> _statusList = [
     "Loading app data...",
@@ -40,7 +42,21 @@ class _SplashScreenState extends State<SplashScreen>
       }
     });
 
+    // প্রথমে পারমিশন চাওয়া (Splash দৃশ্যমান থাকবে)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _askNotificationPermission();
+    });
+
     _initializeApp();
+  }
+
+  Future<void> _askNotificationPermission() async {
+    if (_permissionAsked) return;
+    _permissionAsked = true;
+    try {
+      // পারমিশন চাই — SplashScreen-এর ওপরই ডায়ালগ দেখাবে
+      await PushService.init(askPermission: true);
+    } catch (_) {}
   }
 
   Future<void> _initializeApp() async {
@@ -51,7 +67,7 @@ class _SplashScreenState extends State<SplashScreen>
       }
     } catch (_) {}
 
-    await Future.delayed(const Duration(milliseconds: 2200));
+    await Future.delayed(const Duration(milliseconds: 1800));
     if (!mounted) return;
 
     if (AppTheme.maintenanceMode) {
@@ -117,8 +133,7 @@ class _SplashScreenState extends State<SplashScreen>
                 children: [
                   const Spacer(flex: 3),
                   Container(
-                    width: 145,
-                    height: 145,
+                    width: 145, height: 145,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(42),
                       gradient: const LinearGradient(
@@ -168,8 +183,7 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   const SizedBox(height: 34),
                   SizedBox(
-                    width: 90,
-                    height: 90,
+                    width: 90, height: 90,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -184,8 +198,7 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                         ),
                         Container(
-                          width: 18,
-                          height: 18,
+                          width: 18, height: 18,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: AppTheme.splashText,

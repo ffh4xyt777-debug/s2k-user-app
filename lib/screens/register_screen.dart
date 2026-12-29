@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import 'login_screen.dart';
@@ -21,34 +23,70 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool obscure1 = true;
   bool obscure2 = true;
   bool busy = false;
+  bool loadingAccounts = false;
 
-  // ডিভাইস আইডি বের করার মেথড
   Future<String> _getDeviceId() async {
     final plugin = DeviceInfoPlugin();
     final android = await plugin.androidInfo;
-    return android.id; // unique device id
+    return android.id;
+  }
+
+  void _showFloatingMessage(String msg, {bool success = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: success ? const Color(0xFF143D14) : const Color(0xFF3D1414),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 2),
+        content: Row(
+          children: [
+            Icon(success ? Icons.check_circle : Icons.error_outline,
+                color: success ? Colors.greenAccent : Colors.redAccent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(msg, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ডিভাইসের সব Gmail অ্যাকাউন্ট সুন্দর পপআপে দেখাবে
+  Future<void> _selectGmailAccount() async {
+    setState(() => loadingAccounts = true);
+    try {
+      final googleSignIn = GoogleSignIn(scopes: ['email']);
+      // আগের সাইন-ইন ক্লিয়ার করে সব অ্যাকাউন্ট দেখাবে
+      await googleSignIn.signOut();
+      final account = await googleSignIn.signIn();
+      if (account != null && account.email.isNotEmpty) {
+        setState(() => emailCtrl.text = account.email);
+      }
+    } catch (_) {
+      // কোনো সমস্যা হলে ম্যানুয়ালি টাইপ করার সুযোগ থাকবে
+    }
+    if (mounted) setState(() => loadingAccounts = false);
   }
 
   Future<void> _register() async {
+    final username = userCtrl.text.trim();
+    final email = emailCtrl.text.trim();
+    final phone = phoneCtrl.text.trim();
+    final password = passCtrl.text;
+
     if (!agree) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please agree to Rules & Policy")),
-      );
+      _showFloatingMessage("Please agree to Rules & Policy");
       return;
     }
-    if (userCtrl.text.trim().isEmpty ||
-        emailCtrl.text.trim().isEmpty ||
-        phoneCtrl.text.trim().isEmpty ||
-        passCtrl.text.length < 4) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please fill all fields properly")),
-      );
+    if (username.isEmpty || email.isEmpty || phone.isEmpty || password.length < 4) {
+      _showFloatingMessage("Please fill all fields properly");
       return;
     }
-    if (passCtrl.text != confirmCtrl.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Passwords do not match")),
-      );
+    if (password != confirmCtrl.text) {
+      _showFloatingMessage("Passwords do not match");
       return;
     }
 
@@ -56,35 +94,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       final deviceId = await _getDeviceId();
       final res = await ApiClient.post("register.php", {
-        "username": userCtrl.text.trim(),
-        "email": emailCtrl.text.trim(),
-        "phone": phoneCtrl.text.trim(),
-        "password": passCtrl.text,
+        "username": username,
+        "email": email,
+        "phone": phone,
+        "password": password,
         "device_id": deviceId,
       });
 
       if (res['status'] == 'success') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Registration successful")),
-        );
+        _showFloatingMessage("Registration successful! Please login.", success: true);
+        await Future.delayed(const Duration(milliseconds: 900));
+        if (!mounted) return;
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => LoginScreen(
-              prefillUser: userCtrl.text.trim(),
-              prefillPass: passCtrl.text,
-            ),
+            builder: (_) => LoginScreen(prefillUser: username, prefillPass: password),
           ),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? "Registration failed")),
-        );
+        _showFloatingMessage(res['message'] ?? "Registration failed");
       }
     } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Server connection error")),
-      );
+      _showFloatingMessage("Server connection error");
     }
     if (mounted) setState(() => busy = false);
   }
@@ -118,9 +149,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 10),
+
               Container(
-                width: 95,
-                height: 95,
+                width: 95, height: 95,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: const Color(0xFF061A36),
@@ -132,6 +163,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 18),
+
               Text(
                 "Create an account",
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppTheme.accentText),
@@ -141,25 +173,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 24),
 
               _label("Username"),
-              _input(userCtrl, "Enter your username", Icons.person),
+              _input(
+                userCtrl,
+                "Enter your username",
+                Icons.person,
+                inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
+              ),
               const SizedBox(height: 14),
 
               _label("Email"),
-              _input(
-                emailCtrl,
-                "Tap to select Gmail account",
-                Icons.email,
-                keyboardType: TextInputType.emailAddress,
-                suffix: const Icon(Icons.arrow_drop_down, color: Colors.white54),
+              GestureDetector(
+                onTap: loadingAccounts ? null : _selectGmailAccount,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.card,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Icon(Icons.email, color: AppTheme.primary),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: const InputDecoration(
+                            hintText: "Tap to select Gmail account",
+                            hintStyle: TextStyle(color: Colors.white38),
+                            border: InputBorder.none,
+                          ),
+                        ),
+                      ),
+                      if (loadingAccounts)
+                        const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: SizedBox(
+                            width: 18, height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white54),
+                          ),
+                        )
+                      else
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Icon(Icons.arrow_drop_down, color: Colors.white54),
+                        ),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
 
               _label("Phone Number"),
               Container(
-                decoration: BoxDecoration(
-                  color: AppTheme.card,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: [
                     Container(
@@ -169,15 +238,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         color: const Color(0xFF101B3A),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(
-                        "+88",
-                        style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold),
-                      ),
+                      child: Text("+88", style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
                     ),
                     Expanded(
                       child: TextField(
                         controller: phoneCtrl,
                         keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(11),
+                        ],
                         style: const TextStyle(color: Colors.white),
                         decoration: const InputDecoration(
                           hintText: "Enter 11-digit number",
@@ -220,8 +290,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               Row(
                 children: [
                   SizedBox(
-                    width: 24,
-                    height: 24,
+                    width: 24, height: 24,
                     child: Checkbox(
                       value: agree,
                       activeColor: AppTheme.primary,
@@ -261,10 +330,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const Text("Already have an account? ", style: TextStyle(color: Colors.white54)),
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
-                    child: Text(
-                      "Sign In",
-                      style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold),
-                    ),
+                    child: Text("Sign In", style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -295,16 +361,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool obscure = false,
     TextInputType keyboardType = TextInputType.text,
     Widget? suffix,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(12)),
       child: TextField(
         controller: ctrl,
         obscureText: obscure,
         keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
         style: const TextStyle(color: Colors.white),
         decoration: InputDecoration(
           hintText: hint,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -17,7 +18,6 @@ class _HomeScreenState extends State<HomeScreen> {
   List<dynamic> sliders = [];
   Map<String, dynamic> categories = {'BR': [], 'SQUAD': []};
   int unread = 0;
-  bool loading = true;
   bool noticeShown = false;
   int _navIndex = 2;
   int _currentSlide = 0;
@@ -26,12 +26,33 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadDashboard();
+    _checkBanAndLoad();
   }
 
-  Future<void> _loadDashboard() async {
+  Future<void> _checkBanAndLoad() async {
+    // ১. ব্যান চেক
     try {
-      final infoRes = await ApiClient.get("info.php?user_id=${ApiClient.userId}");
+      final banRes = await ApiClient.get("check_ban.php?user_id=${ApiClient.userId}");
+      if (banRes['status'] == 'success' && banRes['is_banned'] == 1) {
+        _showBanDialog(banRes['ban_until'], banRes['ban_reason'] ?? '');
+        return; // ব্যান হলে হোম লোড হবে না
+      }
+    } catch (_) {}
+
+    // ২. ডাটা লোড
+    _refreshInBackground();
+  }
+
+  Future<void> _refreshInBackground() async {
+    try {
+      final results = await Future.wait([
+        ApiClient.get("info.php?user_id=${ApiClient.userId}"),
+        ApiClient.get("home_data.php"),
+      ]);
+
+      final infoRes = results[0];
+      final homeRes = results[1];
+
       if (infoRes['status'] == 'success' || infoRes['success'] == true) {
         user = infoRes['user'] ?? infoRes['data'];
         unread = infoRes['unread_notifications'] ?? 0;
@@ -39,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
           AppTheme.applyWelcome(infoRes['welcome_notice']);
         }
       }
-      final homeRes = await ApiClient.get("home_data.php");
+
       if (homeRes['status'] == 'success') {
         sliders = homeRes['sliders'] ?? [];
         categories = homeRes['categories'] ?? {'BR': [], 'SQUAD': []};
@@ -47,11 +68,11 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
 
     if (!mounted) return;
-    setState(() => loading = false);
+    setState(() {});
 
     if (!noticeShown) {
       noticeShown = true;
-      Future.delayed(const Duration(milliseconds: 250), () {
+      Future.delayed(const Duration(milliseconds: 150), () {
         if (mounted) {
           showDialog(
             context: context,
@@ -63,6 +84,124 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _showBanDialog(dynamic banUntil, String reason) {
+    final isTemp = banUntil != null && banUntil.toString().isNotEmpty;
+    DateTime? untilDate;
+    if (isTemp) {
+      try {
+        untilDate = DateTime.parse(banUntil.toString());
+      } catch (_) {}
+    }
+
+    Timer? timer;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          String remaining = "";
+          if (isTemp && untilDate != null) {
+            final diff = untilDate.difference(DateTime.now());
+            if (diff.isNegative) {
+              remaining = "00:00:00";
+              if (timer != null) timer!.cancel();
+            } else {
+              final h = diff.inHours.toString().padLeft(2, '0');
+              final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
+              final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
+              remaining = "$h:$m:$s";
+            }
+          }
+
+          if (timer == null && isTemp) {
+            timer = Timer.periodic(const Duration(seconds: 1), (_) {
+              if (mounted) setLocal(() {});
+            });
+          }
+
+          return Dialog(
+            backgroundColor: AppTheme.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Colors.redAccent, width: 1.5),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent.withOpacity(0.15),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.block, color: Colors.redAccent, size: 42),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    "Account Banned",
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                  const SizedBox(height: 12),
+                  if (reason.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.black26,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        children: [
+                          const Text("Reason:", style: TextStyle(color: Colors.white54, fontSize: 11)),
+                          const SizedBox(height: 4),
+                          Text(reason,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white, fontSize: 14)),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  if (isTemp)
+                    Text(
+                      "Temporary Ban — Unban in:\n$remaining",
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.amber, fontSize: 16, fontWeight: FontWeight.bold),
+                    )
+                  else
+                    const Text(
+                      "Permanent Ban — Contact support for more info",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.redAccent, fontSize: 13),
+                    ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.redAccent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () {
+                        if (timer != null) timer!.cancel();
+                        SystemNavigator.pop(); // অ্যাপ থেকে বের
+                      },
+                      child: const Text("Exit App", style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _copyId(String id) {
     Clipboard.setData(ClipboardData(text: id));
     ScaffoldMessenger.of(context).showSnackBar(
@@ -70,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _openMedia(String url, String type) async {
+  Future<void> _openMedia(String url) async {
     if (await canLaunchUrl(Uri.parse(url))) {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     }
@@ -78,18 +217,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) {
-      return Scaffold(
-        backgroundColor: AppTheme.bg,
-        body: Center(
-          child: SizedBox(
-            width: 34, height: 34,
-            child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 3),
-          ),
-        ),
-      );
-    }
-
     final s2kId = user?['s2k_id'] ?? ApiClient.s2kId ?? '#0';
     final username = user?['username'] ?? ApiClient.username ?? 'Player';
     final balance = user?['balance'] ?? '0';
@@ -178,7 +305,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     final s = sliders[i];
                     final isVideo = s['media_type'] == 'video';
                     return GestureDetector(
-                      onTap: () => _openMedia(s['media_url'], s['media_type']),
+                      onTap: () {
+                      final url = (s['video_url'] ?? '').toString().isNotEmpty
+                          ? s['video_url']
+                          : s['media_url'];
+                      if (url != null && url.toString().isNotEmpty) {
+                        _openMedia(url.toString());
+                      }
+                    },
                       child: Container(
                         margin: const EdgeInsets.only(right: 8),
                         decoration: BoxDecoration(
@@ -280,6 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   Widget _categoryGrid(List<dynamic> list) {
+    if (list.isEmpty) return const SizedBox(height: 8);
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
