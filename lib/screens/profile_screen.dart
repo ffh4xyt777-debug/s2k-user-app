@@ -201,7 +201,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Scaffold(
+      return Scaffold(
         backgroundColor: AppTheme.bg,
         body: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
       );

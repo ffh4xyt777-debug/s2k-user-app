@@ -241,12 +241,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? child
                                       : Container(
                                           color: const Color(0xFF071633),
-                                          child: const Center(
+                                          child: Center(
                                             child: CircularProgressIndicator(
                                                 color: AppTheme.primary, strokeWidth: 2),
                                           ),
                                         ),
-                                  errorBuilder: (_, __, ___) => const Center(
+                                  errorBuilder: (_, __, ___) => Center(
                                       child: Icon(Icons.image_not_supported, color: Colors.white38)),
                                 ),
                               ),
@@ -450,7 +450,7 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                               ? child
                               : Container(
                                   color: const Color(0xFF071738),
-                                  child: const Center(
+                                  child: Center(
                                     child: SizedBox(
                                       width: 22, height: 22,
                                       child: CircularProgressIndicator(

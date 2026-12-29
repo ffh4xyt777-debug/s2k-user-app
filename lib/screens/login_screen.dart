@@ -218,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Icon(Icons.play_arrow, color: AppTheme.primary, size: 22),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           AppTheme.videoTitle,
                           textAlign: TextAlign.center,

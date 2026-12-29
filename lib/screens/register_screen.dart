@@ -169,7 +169,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   boxShadow: [
                     BoxShadow(color: AppTheme.primary.withOpacity(0.5), blurRadius: 45, spreadRadius: 6),
                   ],
-                  image: const DecorationImage(image: AssetImage(AppTheme.logoAsset), fit: BoxFit.contain),
+                  image: DecorationImage(image: AssetImage(AppTheme.logoAsset), fit: BoxFit.contain),
                 ),
               ),
               const SizedBox(height: 18),
@@ -202,7 +202,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.symmetric(horizontal: 12),
                         child: Icon(Icons.email, color: AppTheme.primary),
                       ),
@@ -219,7 +219,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                       if (loadingAccounts)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.all(10),
                           child: SizedBox(
                             width: 18, height: 18,
@@ -229,7 +229,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       else
                         GestureDetector(
                           onTap: loadingAccounts ? null : _selectGmailAccount,
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.symmetric(horizontal: 12),
                             child: Icon(Icons.arrow_drop_down, color: Colors.white54),
                           ),
