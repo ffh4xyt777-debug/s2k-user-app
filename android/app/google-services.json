@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "250612248364",
+    "firebase_url": "https://s2ktourbd-2dcfc-default-rtdb.firebaseio.com",
+    "project_id": "s2ktourbd-2dcfc",
+    "storage_bucket": "s2ktourbd-2dcfc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:250612248364:android:c23731604e25cfdf21c689",
+        "android_client_info": {
+          "package_name": "com.s2ktour"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "250612248364-5r3ni1gd4btbqe8cra0peftt5pdi7mel.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCvIpcAW43PaXbeoROvmA_ywA86Ywuzhu4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "250612248364-5r3ni1gd4btbqe8cra0peftt5pdi7mel.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,3 +1,4 @@
+import '../core/push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
@@ -46,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
         await ApiClient.saveUser(id, name, s2kId);
         if (!mounted) return;
+        try { await PushService.init(); } catch (_) {}
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomeScreen()),

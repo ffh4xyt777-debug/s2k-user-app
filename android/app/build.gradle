@@ -30,3 +30,4 @@ android {
     buildTypes { release { signingConfig signingConfigs.debug } }
 }
 flutter { source "../.." }
+apply plugin: "com.google.gms.google-services"

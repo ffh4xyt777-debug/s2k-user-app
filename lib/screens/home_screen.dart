@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import 'welcome_notice.dart';
@@ -12,12 +14,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic>? user;
-  Map<String, dynamic>? counts;
-  String bannerUrl = "";
+  List<dynamic> sliders = [];
+  Map<String, dynamic> categories = {'BR': [], 'SQUAD': []};
   int unread = 0;
   bool loading = true;
   bool noticeShown = false;
   int _navIndex = 2;
+  int _currentSlide = 0;
+  final PageController _pageCtrl = PageController();
 
   @override
   void initState() {
@@ -27,35 +31,48 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadDashboard() async {
     try {
-      final res = await ApiClient.get("info.php?user_id=${ApiClient.userId}");
-      if (res['status'] == 'success' || res['success'] == true) {
-        user = res['user'] ?? res['data'];
-        counts = res['match_counts'] ?? {'SOLO': 0, 'DUO': 0, 'SQUAD': 0};
-        bannerUrl = res['banner_url'] ?? '';
-        unread = res['unread_notifications'] ?? 0;
-        if (res['welcome_notice'] != null) {
-          AppTheme.applyWelcome(res['welcome_notice']);
+      final infoRes = await ApiClient.get("info.php?user_id=${ApiClient.userId}");
+      if (infoRes['status'] == 'success' || infoRes['success'] == true) {
+        user = infoRes['user'] ?? infoRes['data'];
+        unread = infoRes['unread_notifications'] ?? 0;
+        if (infoRes['welcome_notice'] != null) {
+          AppTheme.applyWelcome(infoRes['welcome_notice']);
         }
+      }
+      final homeRes = await ApiClient.get("home_data.php");
+      if (homeRes['status'] == 'success') {
+        sliders = homeRes['sliders'] ?? [];
+        categories = homeRes['categories'] ?? {'BR': [], 'SQUAD': []};
       }
     } catch (_) {}
 
     if (!mounted) return;
     setState(() => loading = false);
 
-    // হোমে আসার সাথে সাথে Welcome Notice পপআপ দেখাবে
     if (!noticeShown) {
       noticeShown = true;
-      Future.delayed(const Duration(milliseconds: 350), () {
+      Future.delayed(const Duration(milliseconds: 250), () {
         if (mounted) {
           showDialog(
             context: context,
             barrierDismissible: false,
-            builder: (_) => WelcomeNotice(
-              onContinue: () {},
-            ),
+            builder: (_) => WelcomeNotice(onContinue: () {}),
           );
         }
       });
+    }
+  }
+
+  void _copyId(String id) {
+    Clipboard.setData(ClipboardData(text: id));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("S2K TOUR ID copied"), duration: Duration(seconds: 1)),
+    );
+  }
+
+  Future<void> _openMedia(String url, String type) async {
+    if (await canLaunchUrl(Uri.parse(url))) {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     }
   }
 
@@ -64,7 +81,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (loading) {
       return Scaffold(
         backgroundColor: AppTheme.bg,
-        body: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
+        body: Center(
+          child: SizedBox(
+            width: 34, height: 34,
+            child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 3),
+          ),
+        ),
       );
     }
 
@@ -78,78 +100,54 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // ===== Top Header =====
             Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 48, height: 48,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(color: AppTheme.primary, width: 2),
                   ),
-                  child: ClipOval(
-                    child: Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
-                  ),
+                  child: ClipOval(child: Image.asset(AppTheme.logoAsset, fit: BoxFit.cover)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        "WELCOME BACK,",
-                        style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1),
-                      ),
-                      Text(
-                        username,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                      const Text("WELCOME BACK,",
+                          style: TextStyle(fontSize: 10, color: Colors.white54, letterSpacing: 1)),
+                      Text(username,
+                          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.white)),
+                      GestureDetector(
+                        onTap: () => _copyId("S2K TOUR ID: $s2kId"),
+                        child: Row(
+                          children: [
+                            Text("S2K TOUR ID: $s2kId",
+                                style: TextStyle(fontSize: 12, color: AppTheme.primary, fontWeight: FontWeight.w600)),
+                            const SizedBox(width: 4),
+                            Icon(Icons.copy, size: 12, color: AppTheme.primary),
+                          ],
                         ),
-                      ),
-                      Row(
-                        children: [
-                          Text(
-                            "S2K TOUR ID: $s2kId",
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(Icons.copy, size: 12, color: AppTheme.primary),
-                        ],
                       ),
                     ],
                   ),
                 ),
-                // Notification Bell
                 Stack(
                   children: [
                     const Icon(Icons.notifications, size: 28, color: Colors.white70),
                     if (unread > 0)
                       Positioned(
-                        right: 0,
-                        top: 0,
+                        right: 0, top: 0,
                         child: Container(
                           padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            "$unread",
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
-                          ),
+                          decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                          child: Text("$unread", style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
                         ),
                       ),
                   ],
                 ),
                 const SizedBox(width: 10),
-                // Balance Chip
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
@@ -161,10 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Icon(Icons.account_balance_wallet, size: 15, color: AppTheme.primary),
                       const SizedBox(width: 5),
-                      Text(
-                        "৳ $balance",
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                      ),
+                      Text("৳ $balance", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                     ],
                   ),
                 ),
@@ -172,117 +167,92 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 18),
 
-            // ===== Banner Slider =====
-            Container(
-              height: 165,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF071633), Color(0xFF1C2B6E)],
+            if (sliders.isNotEmpty)
+              SizedBox(
+                height: 165,
+                child: PageView.builder(
+                  controller: _pageCtrl,
+                  itemCount: sliders.length,
+                  onPageChanged: (i) => setState(() => _currentSlide = i),
+                  itemBuilder: (_, i) {
+                    final s = sliders[i];
+                    final isVideo = s['media_type'] == 'video';
+                    return GestureDetector(
+                      onTap: () => _openMedia(s['media_url'], s['media_type']),
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 8),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
+                          image: !isVideo
+                              ? DecorationImage(image: NetworkImage(s['media_url']), fit: BoxFit.cover)
+                              : null,
+                          gradient: isVideo
+                              ? const LinearGradient(colors: [Color(0xFF071633), Color(0xFF1C2B6E)])
+                              : null,
+                        ),
+                        child: isVideo
+                            ? const Center(child: Icon(Icons.play_circle_fill, size: 56, color: Colors.white))
+                            : null,
+                      ),
+                    );
+                  },
                 ),
-                image: bannerUrl.isNotEmpty
-                    ? DecorationImage(image: NetworkImage(bannerUrl), fit: BoxFit.cover)
-                    : null,
+              )
+            else
+              Container(
+                height: 165,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
+                  gradient: const LinearGradient(colors: [Color(0xFF071633), Color(0xFF1C2B6E)]),
+                ),
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text("HOW TO PLAY", style: TextStyle(fontSize: 13, color: Colors.white70)),
+                    Text("FREE FIRE", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: AppTheme.primary)),
+                    const Text("MATCHES?", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    const Text("Watch complete video tutorial inside", style: TextStyle(fontSize: 11, color: Colors.white60)),
+                  ],
+                ),
               ),
-              padding: const EdgeInsets.all(18),
-              child: bannerUrl.isEmpty
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Text(
-                          "HOW TO PLAY",
-                          style: TextStyle(fontSize: 13, color: Colors.white70),
-                        ),
-                        Text(
-                          "FREE FIRE",
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.primary,
-                          ),
-                        ),
-                        const Text(
-                          "MATCHES?",
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          "Watch complete video tutorial inside",
-                          style: TextStyle(fontSize: 11, color: Colors.white60),
-                        ),
-                      ],
-                    )
-                  : null,
-            ),
+
+            if (sliders.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(
+                    sliders.length,
+                    (i) => Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: _currentSlide == i ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: _currentSlide == i ? AppTheme.primary : Colors.white24,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 22),
 
-            // ===== BR MATCH =====
-            Row(
-              children: [
-                Container(width: 4, height: 18, color: AppTheme.primary),
-                const SizedBox(width: 8),
-                const Text(
-                  "BR MATCH",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ],
-            ),
+            _sectionTitle("BR MATCH"),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _matchCategoryCard(
-                    title: "BR SOLO",
-                    liveText: "${counts?['SOLO'] ?? 12} Matches Live",
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _matchCategoryCard(
-                    title: "BR DUO",
-                    liveText: "${counts?['DUO'] ?? 15} Matches Live",
-                  ),
-                ),
-              ],
-            ),
+            _categoryGrid(categories['BR'] ?? []),
             const SizedBox(height: 22),
 
-            // ===== SQUAD MATCHES =====
-            Row(
-              children: [
-                Container(width: 4, height: 18, color: AppTheme.primary),
-                const SizedBox(width: 8),
-                const Text(
-                  "SQUAD MATCHES",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ],
-            ),
+            _sectionTitle("SQUAD MATCHES"),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _matchCategoryCard(
-                    title: "BR E-SPORTS",
-                    liveText: "Pro League",
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _matchCategoryCard(
-                    title: "CS 4V4",
-                    liveText: "Clash Squad",
-                  ),
-                ),
-              ],
-            ),
+            _categoryGrid(categories['SQUAD'] ?? []),
           ],
         ),
       ),
-
-      // ===== Bottom Navigation =====
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _navIndex,
         onTap: (i) => setState(() => _navIndex = i),
@@ -301,74 +271,147 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ম্যাচ ক্যাটাগরি কার্ড (হুবহু স্ক্রিনশটের মতো হেক্সাগন ব্যাকগ্রাউন্ড স্টাইল)
-  Widget _matchCategoryCard({required String title, required String liveText}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primary.withOpacity(0.55), width: 1.3),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withOpacity(0.15),
-            blurRadius: 14,
-          ),
-        ],
-      ),
-      child: Column(
+  Widget _sectionTitle(String t) => Row(
         children: [
-          Container(
-            height: 105,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF071738), Color(0xFF0F2D75)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.shield, size: 38, color: AppTheme.primary),
-                const SizedBox(height: 6),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: 1.0,
+          Container(width: 4, height: 18, color: AppTheme.primary),
+          const SizedBox(width: 8),
+          Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+        ],
+      );
+
+  Widget _categoryGrid(List<dynamic> list) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 0.9,
+      ),
+      itemCount: list.length,
+      itemBuilder: (_, i) => _AnimatedCategoryCard(category: list[i]),
+    );
+  }
+}
+
+class _AnimatedCategoryCard extends StatefulWidget {
+  final Map<String, dynamic> category;
+  const _AnimatedCategoryCard({required this.category});
+
+  @override
+  State<_AnimatedCategoryCard> createState() => _AnimatedCategoryCardState();
+}
+
+class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 120),
+      lowerBound: 0.94,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+    _scale = _ctrl;
+  }
+
+  void _onTapDown(_) => _ctrl.reverse();
+  void _onTapUp(_) => _ctrl.forward();
+  void _onTapCancel() => _ctrl.forward();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.category;
+    return GestureDetector(
+      onTapDown: _onTapDown,
+      onTapUp: _onTapUp,
+      onTapCancel: _onTapCancel,
+      child: ScaleTransition(
+        scale: _scale,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppTheme.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.primary.withOpacity(0.55), width: 1.3),
+            boxShadow: [
+              BoxShadow(color: AppTheme.primary.withOpacity(0.15), blurRadius: 14),
+            ],
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF071738), Color(0xFF0F2D75)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.shield, size: 38, color: AppTheme.primary),
+                      const SizedBox(height: 6),
+                      Text(
+                        c['title'] ?? '',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-            child: Column(
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(c['title'] ?? '',
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.circle, color: Colors.greenAccent, size: 8),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              c['subtitle'] ?? '',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: Colors.greenAccent),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.circle, color: Colors.greenAccent, size: 8),
-                    const SizedBox(width: 5),
-                    Text(
-                      liveText,
-                      style: const TextStyle(fontSize: 11, color: Colors.greenAccent),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

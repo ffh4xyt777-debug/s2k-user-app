@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import 'login_screen.dart';
+import 'home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -28,21 +29,17 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-
-    // ঘূর্ণায়মান লোডার অ্যানিমেশন
     _rotationController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
     )..repeat();
 
-    // লোডিং টেক্সট সাইকেল
-    _textTimer = Timer.periodic(const Duration(milliseconds: 900), (timer) {
+    _textTimer = Timer.periodic(const Duration(milliseconds: 700), (timer) {
       if (_statusIndex < _statusList.length - 1) {
         setState(() => _statusIndex++);
       }
     });
 
-    // সেটিংস লোড ও লগইন পেজে নেভিগেট
     _initializeApp();
   }
 
@@ -54,23 +51,31 @@ class _SplashScreenState extends State<SplashScreen>
       }
     } catch (_) {}
 
-    await Future.delayed(const Duration(milliseconds: 3600));
+    await Future.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
 
     if (AppTheme.maintenanceMode) {
       setState(() {
         _statusIndex = 0;
-        _statusList[0] = "App is under maintenance. Please try later.";
+        _statusList[0] = "App is under maintenance.";
       });
       _textTimer?.cancel();
       return;
     }
 
     _textTimer?.cancel();
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
+
+    if (ApiClient.userId != null) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    }
   }
 
   @override
@@ -86,7 +91,6 @@ class _SplashScreenState extends State<SplashScreen>
       backgroundColor: AppTheme.splashBg,
       body: Stack(
         children: [
-          // উপরের দিকের পার্পল গ্লো ইফেক্ট (স্ক্রিনশটের মতো)
           Positioned(
             top: -80,
             left: 0,
@@ -107,14 +111,11 @@ class _SplashScreenState extends State<SplashScreen>
               ),
             ),
           ),
-
           SafeArea(
             child: Center(
               child: Column(
                 children: [
                   const Spacer(flex: 3),
-
-                  // ফিক্সড লোগো (সেন্টার)
                   Container(
                     width: 145,
                     height: 145,
@@ -139,16 +140,10 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(40),
-                      child: Image.asset(
-                        AppTheme.logoAsset,
-                        fit: BoxFit.contain,
-                      ),
+                      child: Image.asset(AppTheme.logoAsset, fit: BoxFit.contain),
                     ),
                   ),
-
                   const SizedBox(height: 44),
-
-                  // ফিক্সড অ্যাপ নাম: S2K TOUR
                   Text(
                     AppTheme.appName,
                     style: TextStyle(
@@ -158,10 +153,7 @@ class _SplashScreenState extends State<SplashScreen>
                       letterSpacing: 4.5,
                     ),
                   ),
-
                   const SizedBox(height: 26),
-
-                  // ডাইনামিক লোডিং টেক্সট
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 350),
                     child: Text(
@@ -174,10 +166,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                     ),
                   ),
-
                   const SizedBox(height: 34),
-
-                  // ঘূর্ণায়মান হেক্সাগন-গোল লোডার (স্ক্রিনশটের মতো)
                   SizedBox(
                     width: 90,
                     height: 90,
@@ -212,10 +201,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ],
                     ),
                   ),
-
                   const Spacer(flex: 4),
-
-                  // ভার্সন
                   Padding(
                     padding: const EdgeInsets.only(bottom: 22),
                     child: Text(
@@ -237,11 +223,9 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
-// কাস্টম হেক্সাগন + গোল আর্ক লোডার পেইন্টার
 class _HexLoaderPainter extends CustomPainter {
   final Color color;
   final Color glowColor;
-
   _HexLoaderPainter({required this.color, required this.glowColor});
 
   @override
@@ -249,14 +233,12 @@ class _HexLoaderPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
 
-    // বাইরের গোল আর্ক (মাঝখানে ফাঁকা)
     final arcPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.0
       ..strokeCap = StrokeCap.round;
 
-    // ৩টি আর্ক সেগমেন্ট (ঘুরলে গোল রিং ভাঙা ভাঙা দেখাবে)
     for (int i = 0; i < 3; i++) {
       final startAngle = (i * 2 * math.pi / 3) + 0.25;
       const sweepAngle = (2 * math.pi / 3) - 0.55;
@@ -269,7 +251,6 @@ class _HexLoaderPainter extends CustomPainter {
       );
     }
 
-    // ভেতরের হেক্সাগন
     final hexPaint = Paint()
       ..color = color.withOpacity(0.85)
       ..style = PaintingStyle.stroke
