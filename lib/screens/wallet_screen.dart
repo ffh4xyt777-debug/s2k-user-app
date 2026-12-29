@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import '../core/user_message.dart';
@@ -35,6 +36,25 @@ class _WalletScreenState extends State<WalletScreen> {
       }
     } catch (_) {}
     if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _openUrl(String url) async {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) {
+      UserMessage.show(context, "Link not set by admin", type: 'info');
+      return;
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) {
+      UserMessage.show(context, "Invalid link", type: 'error');
+      return;
+    }
+    try {
+      final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok) await launchUrl(uri, mode: LaunchMode.platformDefault);
+    } catch (_) {
+      UserMessage.show(context, "Cannot open link", type: 'error');
+    }
   }
 
   String _fmt(dynamic raw) {
@@ -173,9 +193,9 @@ class _WalletScreenState extends State<WalletScreen> {
               _menuCard(Icons.receipt_long, "Transaction History", "View all your transactions", () {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => const TransactionHistoryScreen()));
               }),
-              _menuCard(Icons.help_outline, "How to add money?", "Learn how to deposit money to your wallet", () {}),
-              _menuCard(Icons.sports_esports, "How to join a match?", "Learn how to join ongoing matches", () {}),
-              _menuCard(Icons.logout, "How to withdraw?", "Learn how to withdraw your winnings", () {}),
+              _menuCard(Icons.help_outline, "How to add money?", "Learn how to deposit money to your wallet", () => _openUrl(AppTheme.howAddMoneyLink)),
+              _menuCard(Icons.sports_esports, "How to join a match?", "Learn how to join ongoing matches", () => _openUrl(AppTheme.howJoinMatchLink)),
+              _menuCard(Icons.logout, "How to withdraw?", "Learn how to withdraw your winnings", () => _openUrl(AppTheme.howWithdrawLink)),
             ],
           ),
         ),
