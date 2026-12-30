@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
@@ -40,6 +42,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreDepositCache();
     _loadDepositInfo();
   }
 
@@ -51,11 +54,41 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
   }
 
   // Load deposit info silently (no loading screen)
+  Future<void> _restoreDepositCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString('cache_deposit_info');
+      if (jsonStr != null) {
+        final d = jsonDecode(jsonStr);
+        if (mounted) setState(() {
+          minDeposit = double.tryParse("\${d['min_deposit'] ?? 50}") ?? 50;
+          bkashNumber = (d['bkash_number'] ?? '').toString();
+          bkashType = (d['bkash_type'] ?? 'Personal').toString();
+          bkashTxType = (d['bkash_tx_type'] ?? 'Send Money').toString();
+          nagadNumber = (d['nagad_number'] ?? '').toString();
+          nagadType = (d['nagad_type'] ?? 'Personal').toString();
+          nagadTxType = (d['nagad_tx_type'] ?? 'Send Money').toString();
+          rocketNumber = (d['rocket_number'] ?? '').toString();
+          rocketType = (d['rocket_type'] ?? 'Personal').toString();
+          rocketTxType = (d['rocket_tx_type'] ?? 'Send Money').toString();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveDepositCache(Map<String, dynamic> res) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cache_deposit_info', jsonEncode(res));
+    } catch (_) {}
+  }
+
   Future<void> _loadDepositInfo() async {
     try {
       final res = await ApiClient.get("deposit_info.php");
       if (res['status'] == 'success') {
         if (!mounted) return;
+        _saveDepositCache(res);
         setState(() {
           minDeposit = double.tryParse("${res['min_deposit'] ?? 50}") ?? 50;
           // Set amount field to admin configured min deposit
@@ -125,7 +158,8 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
         if (mounted) {
           UserMessage.show(context, "Deposit request submitted", type: 'success');
           txIdCtrl.clear();
-          _loadDepositInfo();
+          _restoreDepositCache();
+    _loadDepositInfo();
         }
       } else {
         if (mounted) {

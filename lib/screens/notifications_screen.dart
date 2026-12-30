@@ -18,7 +18,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    _markAsRead();
     _load();
+  }
+
+  Future<void> _markAsRead() async {
+    try {
+      await ApiClient.post("notifications.php", {"action": "mark_read"});
+    } catch (_) {}
   }
 
   Future<void> _load() async {

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
@@ -23,13 +25,42 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreWalletCache();
     _loadWallet();
+  }
+
+  Future<void> _restoreWalletCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString('cache_wallet');
+      if (jsonStr != null) {
+        final d = jsonDecode(jsonStr);
+        if (mounted) setState(() {
+          available = _fmt(d['available_balance']);
+          deposited = _fmt(d['deposited_balance']);
+          winning = _fmt(d['winning_balance']);
+          loading = false;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveWalletCache(Map<String, dynamic> res) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cache_wallet', jsonEncode({
+        'available_balance': res['available_balance'],
+        'deposited_balance': res['deposited_balance'],
+        'winning_balance': res['winning_balance'],
+      }));
+    } catch (_) {}
   }
 
   Future<void> _loadWallet() async {
     try {
       final res = await ApiClient.get("wallet_info.php");
       if (res['status'] == 'success') {
+        _saveWalletCache(res);
         setState(() {
           available = _fmt(res['available_balance']);
           deposited = _fmt(res['deposited_balance']);

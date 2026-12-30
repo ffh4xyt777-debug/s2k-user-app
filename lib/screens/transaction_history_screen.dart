@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 
@@ -43,6 +45,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
         _loadTab(_tabKeys[_tabController.index]);
       }
     });
+    _restoreTxCache();
     _loadTab('deposit');
   }
 
@@ -50,6 +53,27 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  Future<void> _restoreTxCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final key in _tabKeys) {
+        final jsonStr = prefs.getString('cache_tx_\$key');
+        if (jsonStr != null) {
+          _data[key] = jsonDecode(jsonStr);
+          _loaded[key] = true;
+        }
+      }
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  Future<void> _saveTxCache(String key, List<dynamic> list) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cache_tx_\$key', jsonEncode(list));
+    } catch (_) {}
   }
 
   Future<void> _loadTab(String key) async {
@@ -60,6 +84,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
           "transactions.php?tab=$key");
       if (res['status'] == 'success') {
         _data[key] = res['data'] ?? [];
+        _saveTxCache(key, _data[key]!);
         _loaded[key] = true;
       }
     } catch (_) {}
@@ -310,25 +335,35 @@ class _EmptyHistoryView extends StatefulWidget {
 }
 
 class _EmptyHistoryViewState extends State<_EmptyHistoryView>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
+    with TickerProviderStateMixin {
+  late AnimationController _pulseCtrl;
+  late AnimationController _floatCtrl;
   late Animation<double> _float;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
+
+    // Pulsing glow animation
+    _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+
+    // Floating animation (up-down)
+    _floatCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
     )..repeat(reverse: true);
     _float = Tween<double>(begin: -8, end: 8).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+      CurvedAnimation(parent: _floatCtrl, curve: Curves.easeInOut),
     );
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _pulseCtrl.dispose();
+    _floatCtrl.dispose();
     super.dispose();
   }
 
@@ -339,20 +374,46 @@ class _EmptyHistoryViewState extends State<_EmptyHistoryView>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           AnimatedBuilder(
-            animation: _float,
-            builder: (_, child) => Transform.translate(
-              offset: Offset(0, _float.value),
-              child: child,
-            ),
-            child: Container(
-              width: 160,
-              height: 160,
-              decoration: BoxDecoration(
-                color: AppTheme.card,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Icon(Icons.inbox_outlined, size: 70, color: Colors.white24),
+            animation: Listenable.merge([_pulseCtrl, _float]),
+            builder: (_, child) {
+              final scale = 1.0 + (_pulseCtrl.value * 0.08);
+              return Transform.translate(
+                offset: Offset(0, _float.value),
+                child: Transform.scale(
+                  scale: scale,
+                  child: child,
+                ),
+              );
+            },
+            child: AnimatedBuilder(
+              animation: _pulseCtrl,
+              builder: (_, __) {
+                final glow = 0.15 + (_pulseCtrl.value * 0.35);
+                return Container(
+                  width: 160,
+                  height: 160,
+                  decoration: BoxDecoration(
+                    color: AppTheme.card,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppTheme.primary.withOpacity(glow),
+                      width: 1.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.primary.withOpacity(glow * 0.5),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.inbox_outlined,
+                    size: 70,
+                    color: AppTheme.primary.withOpacity(0.4 + _pulseCtrl.value * 0.4),
+                  ),
+                );
+              },
             ),
           ),
           const SizedBox(height: 24),

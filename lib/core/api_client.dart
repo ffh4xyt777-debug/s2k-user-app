@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
   static const String baseUrl = "https://b2ktour.top/Api/User_S2k";
-  static const String apiKey = "S2K_TOUR_MAMUN444_2026";
+  static const String apiKey = "S2K_USER_SECURE_2026_P4R7Q9";
   static int? userId;
   static String? username;
   static String? s2kId;

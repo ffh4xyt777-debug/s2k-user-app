@@ -1,10 +1,14 @@
 import 'wallet_screen.dart';
 import 'developer_profile_screen.dart';
+import 'app_promotion_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:math' as math;
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
@@ -21,8 +25,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Map<String, dynamic>? user;
+  static Map<String, dynamic>? _cachedUser;
+  static List<dynamic>? _cachedSliders;
+  static Map<String, dynamic>? _cachedCategories;
   List<dynamic> sliders = [];
   Map<String, dynamic> categories = {
     'BR': [
@@ -77,23 +84,23 @@ class _HomeScreenState extends State<HomeScreen>
       }
     });
 
-    _loadEverything();
+    // Start API calls immediately for faster load
+    Future.microtask(() => _loadEverything());
   }
 
   void _showWelcomeDialog() {
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (mounted) {
-        showDialog(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => WelcomeNotice(onContinue: () {}),
-        );
-      }
-    });
+    if (mounted) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => WelcomeNotice(onContinue: () {}),
+      );
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _bellController.dispose();
     _pageCtrl.dispose();
     super.dispose();
@@ -160,6 +167,10 @@ class _HomeScreenState extends State<HomeScreen>
       }
     } catch (_) {}
 
+    _cachedUser = user;
+    _cachedSliders = sliders;
+    _cachedCategories = categories;
+    _savePrefsCache();
     if (!mounted) return;
     setState(() {});
     // Preload images quickly so cards show immediately
@@ -171,7 +182,6 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       await _loadEverything();
     } catch (_) {}
-    await Future.delayed(const Duration(milliseconds: 300));
   }
 
   void _copyId(String id) {
@@ -231,7 +241,46 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _openNotifications() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-    _loadEverything();
+    if (mounted) setState(() => unread = 0);
+    WidgetsBinding.instance.addObserver(this);
+    _restoreCache();
+    _restorePrefsCache();
+    Future.microtask(() => _loadEverything());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadEverything();
+    }
+  }
+
+  void _restoreCache() {
+    if (_cachedUser != null) user = _cachedUser;
+    if (_cachedSliders != null) sliders = _cachedSliders!;
+    if (_cachedCategories != null) categories = _cachedCategories!;
+  }
+
+  Future<void> _restorePrefsCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userJson = prefs.getString('cache_user');
+      final slidersJson = prefs.getString('cache_sliders');
+      final catsJson = prefs.getString('cache_categories');
+      if (userJson != null) user = jsonDecode(userJson);
+      if (slidersJson != null) sliders = jsonDecode(slidersJson);
+      if (catsJson != null) categories = jsonDecode(catsJson);
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  Future<void> _savePrefsCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (user != null) await prefs.setString('cache_user', jsonEncode(user));
+      await prefs.setString('cache_sliders', jsonEncode(sliders));
+      await prefs.setString('cache_categories', jsonEncode(categories));
+    } catch (_) {}
   }
 
   String _formatBalance(dynamic raw) {
@@ -259,6 +308,7 @@ class _HomeScreenState extends State<HomeScreen>
             children: [
               ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
+                cacheExtent: 1000,
                 padding: const EdgeInsets.all(16),
                 children: [
                   Row(
@@ -300,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen>
                           scale: _bellScale,
                           child: Stack(
                             children: [
-                              const Icon(Icons.notifications, size: 28, color: Colors.white70),
+                              const Icon(Icons.notifications, size: 28, color: Color(0xFFFFD54F)),
                               if (unread > 0)
                                 Positioned(
                                   right: 0, top: 0,
@@ -663,24 +713,21 @@ class _SliderCardState extends State<_SliderCard>
                           fit: BoxFit.cover,
                           gaplessPlayback: true,
                         )
-                      : Image.network(
-                          widget.imgUrl,
+                      : CachedNetworkImage(
+                          imageUrl: widget.imgUrl,
                           fit: BoxFit.cover,
-                          gaplessPlayback: true,
-                          cacheWidth: 500,
-                          loadingBuilder: (_, child, prog) => prog == null
-                              ? child
-                              : Container(
-                                  color: const Color(0xFF0E1220),
-                                  child: Center(
-                                    child: SizedBox(
-                                      width: 22, height: 22,
-                                      child: CircularProgressIndicator(
-                                          color: AppTheme.primary, strokeWidth: 2),
-                                    ),
-                                  ),
-                                ),
-                          errorBuilder: (_, __, ___) => const Center(
+                          memCacheWidth: 500,
+                          placeholder: (_, __) => Container(
+                            color: const Color(0xFF0E1220),
+                            child: Center(
+                              child: SizedBox(
+                                width: 22, height: 22,
+                                child: CircularProgressIndicator(
+                                    color: AppTheme.primary, strokeWidth: 2),
+                              ),
+                            ),
+                          ),
+                          errorWidget: (_, __, ___) => const Center(
                               child: Icon(Icons.image_not_supported, color: Colors.white38)),
                         ),
                 ),
@@ -783,24 +830,21 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                   child: imgUrl.isNotEmpty
                       ? (widget.imageProvider != null
                           ? Image(image: widget.imageProvider!, fit: BoxFit.cover, gaplessPlayback: true)
-                          : Image.network(
-                              imgUrl,
+                          : CachedNetworkImage(
+                              imageUrl: imgUrl,
                               fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                              cacheWidth: 300,
-                              loadingBuilder: (_, child, prog) => prog == null
-                                  ? child
-                                  : Container(
-                                      color: AppTheme.card,
-                                      child: Center(
-                                        child: SizedBox(
-                                          width: 22, height: 22,
-                                          child: CircularProgressIndicator(
-                                              color: AppTheme.primary, strokeWidth: 2),
-                                        ),
-                                      ),
-                                    ),
-                              errorBuilder: (_, __, ___) => _fallbackIcon(c['title'] ?? ''),
+                              memCacheWidth: 300,
+                              placeholder: (_, __) => Container(
+                                color: AppTheme.card,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 22, height: 22,
+                                    child: CircularProgressIndicator(
+                                        color: AppTheme.primary, strokeWidth: 2),
+                                  ),
+                                ),
+                              ),
+                              errorWidget: (_, __, ___) => _fallbackIcon(c['title'] ?? ''),
                             ))
                       : _fallbackIcon(c['title'] ?? ''),
                 ),
@@ -812,8 +856,12 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(c['title'] ?? '',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(c['title'] ?? '',
+                            maxLines: 1,
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      ),
                       const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -871,6 +919,9 @@ class _ProfileView extends StatefulWidget {
 class _ProfileViewState extends State<_ProfileView>
     with SingleTickerProviderStateMixin {
   Map<String, dynamic>? user;
+  static Map<String, dynamic>? _cachedUser;
+  static List<dynamic>? _cachedSliders;
+  static Map<String, dynamic>? _cachedCategories;
   int totalMatches = 0;
   double totalWon = 0;
   bool loading = true;
@@ -919,8 +970,13 @@ class _ProfileViewState extends State<_ProfileView>
     if (last == null || last.toString().isEmpty) return 0;
     try {
       final lastDate = DateTime.parse(last.toString());
-      final passed = DateTime.now().difference(lastDate).inDays;
-      return passed >= 30 ? 0 : (30 - passed);
+      final now = DateTime.now();
+      if (lastDate.year == now.year && lastDate.month == now.month) {
+        // same month -> wait until next month
+        final nextMonth = DateTime(now.year, now.month + 1, 1);
+        return nextMonth.difference(now).inDays;
+      }
+      return 0;
     } catch (_) {
       return 0;
     }
@@ -1089,23 +1145,7 @@ class _ProfileViewState extends State<_ProfileView>
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
               children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Stack(
-                    children: [
-                      const Icon(Icons.notifications, color: Colors.white70, size: 28),
-                      Positioned(
-                        right: 0, top: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                          child: const Text("50", style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 30),
                 Center(
                   child: Stack(
                     alignment: Alignment.center,
@@ -1205,12 +1245,24 @@ class _ProfileViewState extends State<_ProfileView>
                   ],
                 ),
                 const SizedBox(height: 22),
-                _animatedMenuTile(Icons.wallet, "Wallet", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const WalletScreen()));
+                _animatedMenuTile(Icons.wallet, "Wallet", () async {
+                  await Navigator.push(
+                  context,
+                  PageRouteBuilder(
+                    transitionDuration: const Duration(milliseconds: 200),
+                    pageBuilder: (_, __, ___) => const WalletScreen(),
+                    transitionsBuilder: (_, animation, __, child) =>
+                        FadeTransition(opacity: animation, child: child),
+                  ),
+                );
+                  _loadProfileFast();
                 }),
                 _animatedMenuTile(Icons.menu_book, "All Rules", () {}),
                 _animatedMenuTile(Icons.casino, "Daily Spin", () {}),
                 _animatedMenuTile(Icons.bar_chart, "Leaderboard", () {}),
+                _animatedMenuTile(Icons.campaign, "App Promotion", () {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AppPromotionScreen()));
+                }),
                 _animatedMenuTile(Icons.code, "Developer Profile", () {
                   Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperProfileScreen()));
                 }),
@@ -1262,8 +1314,12 @@ class _ProfileViewState extends State<_ProfileView>
   Widget _buildAvatar(String avatarUrl) {
     if (_localImage != null) return Image.file(_localImage!, fit: BoxFit.cover);
     if (avatarUrl.isNotEmpty) {
-      return Image.network(avatarUrl, fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover));
+      return CachedNetworkImage(
+        imageUrl: avatarUrl,
+        fit: BoxFit.cover,
+        placeholder: (_, __) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
+        errorWidget: (_, __, ___) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
+      );
     }
     return Image.asset(AppTheme.logoAsset, fit: BoxFit.cover);
   }

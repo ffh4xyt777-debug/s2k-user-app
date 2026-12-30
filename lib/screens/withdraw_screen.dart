@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
@@ -32,6 +34,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
   @override
   void initState() {
     super.initState();
+    _restoreWithdrawCache();
     _loadWithdrawInfo();
   }
 
@@ -43,11 +46,38 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     super.dispose();
   }
 
+  Future<void> _restoreWithdrawCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = prefs.getString('cache_withdraw_info');
+      if (jsonStr != null) {
+        final d = jsonDecode(jsonStr);
+        if (mounted) setState(() {
+          winningBalance = double.tryParse("\${d['winning_balance'] ?? 0}") ?? 0;
+          limitUsed = int.tryParse("\${d['daily_limit_used'] ?? 0}") ?? 0;
+          limitTotal = int.tryParse("\${d['daily_limit_total'] ?? 2}") ?? 2;
+          limitTimeHours = int.tryParse("\${d['limit_time'] ?? 24}") ?? 24;
+          minWithdraw = double.tryParse("\${d['min_withdraw'] ?? 50}") ?? 50;
+          maxWithdraw = double.tryParse("\${d['max_withdraw'] ?? 0}") ?? 0;
+          loading = false;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveWithdrawCache(Map<String, dynamic> res) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cache_withdraw_info', jsonEncode(res));
+    } catch (_) {}
+  }
+
   Future<void> _loadWithdrawInfo() async {
     try {
       final res = await ApiClient.get("withdraw_info.php");
       print("WITHDRAW_INFO RESPONSE: $res");
       if (res['status'] == 'success') {
+        _saveWithdrawCache(res);
         setState(() {
           winningBalance = double.tryParse("${res['winning_balance'] ?? 0}") ?? 0;
           limitUsed = int.tryParse("${res['daily_limit_used'] ?? 0}") ?? 0;
@@ -135,7 +165,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
           UserMessage.show(context, "Withdraw request submitted", type: 'success');
           phoneController.clear();
           amountController.clear();
-          _loadWithdrawInfo();
+          _restoreWithdrawCache();
+    _loadWithdrawInfo();
         }
       } else {
         if (mounted) {
