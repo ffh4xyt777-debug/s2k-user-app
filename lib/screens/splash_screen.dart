@@ -67,6 +67,9 @@ class _SplashScreenState extends State<SplashScreen>
       }
     } catch (_) {}
 
+    // Preload splash data: auth check + home essentials
+    await ApiClient.preloadSplashData();
+
     await Future.delayed(const Duration(milliseconds: 1800));
     if (!mounted) return;
 

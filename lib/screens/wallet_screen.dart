@@ -62,7 +62,7 @@ class _WalletScreenState extends State<WalletScreen> {
       if (res['status'] == 'success') {
         _saveWalletCache(res);
         setState(() {
-          available = _fmt(res['available_balance']);
+          available = _fmt((double.tryParse("${res['available_balance'] ?? 0}") ?? 0) + (double.tryParse("${res['winning_balance'] ?? 0}") ?? 0));
           deposited = _fmt(res['deposited_balance']);
           winning = _fmt(res['winning_balance']);
         });

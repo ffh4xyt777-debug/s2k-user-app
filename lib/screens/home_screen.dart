@@ -85,7 +85,36 @@ class _HomeScreenState extends State<HomeScreen>
     });
 
     // Start API calls immediately for faster load
-    Future.microtask(() => _loadEverything());
+    Future.microtask(() async {
+      await _loadEverything();
+      await _checkBanStatus();
+    });
+  }
+
+  Future<void> _checkBanStatus() async {
+    try {
+      final res = await ApiClient.get("check_ban.php");
+      if (res['status'] == 'success' && res['is_banned'] == 1) {
+        if (mounted) _showBanDialog(res['ban_reason'] ?? '', res['ban_until']);
+      }
+    } catch (_) {}
+  }
+
+  void _showBanDialog(String reason, String? banUntil) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _BanDialog(
+        reason: reason,
+        banUntil: banUntil,
+        onExit: () async {
+          await ApiClient.logout();
+          if (mounted) {
+            Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+          }
+        },
+      ),
+    );
   }
 
   void _showWelcomeDialog() {
@@ -245,7 +274,10 @@ class _HomeScreenState extends State<HomeScreen>
     WidgetsBinding.instance.addObserver(this);
     _restoreCache();
     _restorePrefsCache();
-    Future.microtask(() => _loadEverything());
+    Future.microtask(() {
+      _loadEverything();
+      ApiClient.preloadHomeData();
+    });
   }
 
   @override
@@ -350,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen>
                           scale: _bellScale,
                           child: Stack(
                             children: [
-                              const Icon(Icons.notifications, size: 28, color: Color(0xFFFFD54F)),
+                              const Icon(Icons.notifications, size: 22, color: Color(0xFFFF4D8D)),
                               if (unread > 0)
                                 Positioned(
                                   right: 0, top: 0,
@@ -718,12 +750,12 @@ class _SliderCardState extends State<_SliderCard>
                           fit: BoxFit.cover,
                           memCacheWidth: 500,
                           placeholder: (_, __) => Container(
-                            color: const Color(0xFF0E1220),
+                            color: Colors.black,
                             child: Center(
                               child: SizedBox(
                                 width: 22, height: 22,
                                 child: CircularProgressIndicator(
-                                    color: AppTheme.primary, strokeWidth: 2),
+                                    color: Colors.white38, strokeWidth: 2),
                               ),
                             ),
                           ),
@@ -835,12 +867,12 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                               fit: BoxFit.cover,
                               memCacheWidth: 300,
                               placeholder: (_, __) => Container(
-                                color: AppTheme.card,
+                                color: Colors.black,
                                 child: Center(
                                   child: SizedBox(
                                     width: 22, height: 22,
                                     child: CircularProgressIndicator(
-                                        color: AppTheme.primary, strokeWidth: 2),
+                                        color: Colors.white38, strokeWidth: 2),
                                   ),
                                 ),
                               ),
@@ -1127,7 +1159,7 @@ class _ProfileViewState extends State<_ProfileView>
   Widget build(BuildContext context) {
     final username = user?['username'] ?? ApiClient.username ?? 'Player';
     final s2kId = user?['s2k_id'] ?? ApiClient.s2kId ?? '#0';
-    final balance = _formatNumber(user?['balance'] ?? 0);
+    final balance = _formatNumber((double.tryParse("${user?['balance'] ?? 0}") ?? 0) + (double.tryParse("${user?['winning_balance'] ?? 0}") ?? 0));
     final avatarUrl = user?['avatar_url'] ?? '';
 
     return Scaffold(
@@ -1469,5 +1501,134 @@ class _DashedCirclePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedCirclePainter oldDelegate) {
     return oldDelegate.color != color;
+  }
+}
+
+
+class _BanDialog extends StatefulWidget {
+  final String reason;
+  final String? banUntil;
+  final VoidCallback onExit;
+
+  const _BanDialog({required this.reason, this.banUntil, required this.onExit});
+
+  @override
+  State<_BanDialog> createState() => _BanDialogState();
+}
+
+class _BanDialogState extends State<_BanDialog> {
+  Timer? _timer;
+  Duration _remaining = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+      final until = DateTime.tryParse(widget.banUntil!);
+      if (until != null) {
+        final diff = until.difference(DateTime.now());
+          _remaining = diff;
+          _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+            final rem = until.difference(DateTime.now());
+            if (rem.isNegative) {
+              _timer?.cancel();
+              setState(() => _remaining = Duration.zero);
+              if (Navigator.canPop(context)) Navigator.of(context).pop();
+            } else {
+              setState(() => _remaining = rem);
+            }
+          });
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _fmtDuration(Duration d) {
+    if (d.inDays > 0) {
+      return "${d.inDays}d ${d.inHours % 24}h ${d.inMinutes % 60}m";
+    } else if (d.inHours > 0) {
+      return "${d.inHours}h ${d.inMinutes % 60}m ${d.inSeconds % 60}s";
+    } else if (d.inMinutes > 0) {
+      return "${d.inMinutes}m ${d.inSeconds % 60}s";
+    }
+    return "${d.inSeconds}s";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: AppTheme.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: Colors.redAccent.withOpacity(0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.redAccent.withOpacity(0.15),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.block, color: Colors.redAccent, size: 42),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isTemp ? "Account Temporarily Banned" : "Account Banned",
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
+            if (widget.reason.isNotEmpty) ...[
+              const Text("Reason:", style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const SizedBox(height: 4),
+              Text(
+                widget.reason,
+                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (isTemp) ...[
+              const Text("Time Remaining:", style: TextStyle(color: Colors.white54, fontSize: 12)),
+              const SizedBox(height: 4),
+              Text(
+                _fmtDuration(_remaining),
+                style: const TextStyle(color: Colors.redAccent, fontSize: 18, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+            ],
+            const Text(
+              "You cannot access the app right now.",
+              style: TextStyle(color: Colors.white60, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: widget.onExit,
+                child: const Text("OK", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

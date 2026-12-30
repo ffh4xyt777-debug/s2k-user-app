@@ -109,4 +109,32 @@ class ApiClient {
     }
     return jsonDecode(res.body);
   }
+
+  // Preload splash data: auth check + home essentials
+  static Future<void> preloadSplashData() async {
+    try {
+      await Future.wait([
+        get("settings.php"),
+        get("info.php"),
+        get("home_data.php"),
+      ]);
+    } catch (_) {}
+  }
+
+  // Preload home data: all other pages in background
+  static Future<void> preloadHomeData() async {
+    if (userId == null) return;
+    try {
+      await Future.wait([
+        get("profile_info.php"),
+        get("wallet_info.php"),
+        get("withdraw_info.php"),
+        get("deposit_info.php"),
+        get("dev_info.php"),
+        get("promo_info.php"),
+        get("notifications.php"),
+        get("transactions.php?tab=deposit"),
+      ]);
+    } catch (_) {}
+  }
 }
