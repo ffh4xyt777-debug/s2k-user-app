@@ -173,7 +173,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
       backgroundColor: const Color(0xFF05070F),
       body: SafeArea(
         child: loading
-            ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+            ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
             : Column(
                 children: [
                   // Header

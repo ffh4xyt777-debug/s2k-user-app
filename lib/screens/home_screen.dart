@@ -1523,11 +1523,14 @@ class _BanDialogState extends State<_BanDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.banUntil != null && widget.banUntil!.isNotEmpty) {
       final until = DateTime.tryParse(widget.banUntil!);
       if (until != null) {
         final diff = until.difference(DateTime.now());
+        if (!diff.isNegative) {
           _remaining = diff;
           _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+            if (!mounted) return;
             final rem = until.difference(DateTime.now());
             if (rem.isNegative) {
               _timer?.cancel();
@@ -1561,6 +1564,7 @@ class _BanDialogState extends State<_BanDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isTemp = widget.banUntil != null && widget.banUntil!.isNotEmpty;
     return Dialog(
       backgroundColor: AppTheme.card,
       shape: RoundedRectangleBorder(
