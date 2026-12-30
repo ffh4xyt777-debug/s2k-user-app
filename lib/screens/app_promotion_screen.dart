@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
 import '../core/user_message.dart';
@@ -12,10 +11,9 @@ class AppPromotionScreen extends StatefulWidget {
   State<AppPromotionScreen> createState() => _AppPromotionScreenState();
 }
 
-class _AppPromotionScreenState extends State<AppPromotionScreen>
-    with SingleTickerProviderStateMixin {
+class _AppPromotionScreenState extends State<AppPromotionScreen> {
   int _tab = 0;
-  final List<String> _tabs = ['Video Submission', 'Rewards & Rules', 'History'];
+  final List<String> _tabs = ['Video Submit', 'Rewards & Rules', 'History'];
 
   String selectedPlatform = 'YouTube';
   final List<String> platforms = ['YouTube', 'TikTok', 'Facebook', 'Instagram', 'Other'];
@@ -25,12 +23,16 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
   final TextEditingController likesCtrl = TextEditingController(text: '0');
   final TextEditingController commentsCtrl = TextEditingController(text: '0');
 
-  // settings
   int dailyLimit = 2;
   int minViews = 500;
-  double rateViews = 0.01;
   double bonusLikes = 0;
   double bonusComments = 0;
+  double rateYoutube = 0;
+  double rateTiktok = 0;
+  double rateFacebook = 0;
+  double rateInstagram = 0;
+  double rateOther = 0;
+  String promoRules = '';
   bool allowYoutube = true;
   bool allowTiktok = true;
   bool allowFacebook = true;
@@ -42,8 +44,6 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
   double winningBalance = 0;
 
   List<dynamic> history = [];
-  bool loading = true;
-  bool submitting = false;
 
   @override
   void initState() {
@@ -70,9 +70,14 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
         setState(() {
           dailyLimit = int.tryParse("${s['daily_limit'] ?? 2}") ?? 2;
           minViews = int.tryParse("${s['min_views'] ?? 500}") ?? 500;
-          rateViews = double.tryParse("${s['rate_views'] ?? 0.01}") ?? 0.01;
           bonusLikes = double.tryParse("${s['bonus_likes'] ?? 0}") ?? 0;
           bonusComments = double.tryParse("${s['bonus_comments'] ?? 0}") ?? 0;
+          rateYoutube = double.tryParse("${s['rate_youtube'] ?? 0}") ?? 0;
+          rateTiktok = double.tryParse("${s['rate_tiktok'] ?? 0}") ?? 0;
+          rateFacebook = double.tryParse("${s['rate_facebook'] ?? 0}") ?? 0;
+          rateInstagram = double.tryParse("${s['rate_instagram'] ?? 0}") ?? 0;
+          rateOther = double.tryParse("${s['rate_other'] ?? 0}") ?? 0;
+          promoRules = (s['promo_rules'] ?? '').toString();
           allowYoutube = "${s['allow_youtube']}" == '1';
           allowTiktok = "${s['allow_tiktok']}" == '1';
           allowFacebook = "${s['allow_facebook']}" == '1';
@@ -81,11 +86,14 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
           usedToday = int.tryParse("${res['used_today'] ?? 0}") ?? 0;
           balance = double.tryParse("${res['balance'] ?? 0}") ?? 0;
           winningBalance = double.tryParse("${res['winning_balance'] ?? 0}") ?? 0;
-          loading = false;
         });
+        // If current selected platform got disabled, pick first allowed
+        if (!_platformAllowed(selectedPlatform)) {
+          final first = platforms.firstWhere((p) => _platformAllowed(p), orElse: () => 'YouTube');
+          setState(() => selectedPlatform = first);
+        }
       }
     } catch (_) {}
-    if (mounted) setState(() => loading = false);
   }
 
   Future<void> _loadHistory() async {
@@ -97,11 +105,19 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
     } catch (_) {}
   }
 
+  double _rateFor(String p) {
+    if (p == 'YouTube') return rateYoutube;
+    if (p == 'TikTok') return rateTiktok;
+    if (p == 'Facebook') return rateFacebook;
+    if (p == 'Instagram') return rateInstagram;
+    return rateOther;
+  }
+
   double get _estimated {
     final v = double.tryParse(viewsCtrl.text) ?? 0;
     final l = double.tryParse(likesCtrl.text) ?? 0;
     final c = double.tryParse(commentsCtrl.text) ?? 0;
-    return (v * rateViews) + (l * bonusLikes) + (c * bonusComments);
+    return (v * _rateFor(selectedPlatform)) + (l * bonusLikes) + (c * bonusComments);
   }
 
   bool _platformAllowed(String name) {
@@ -110,6 +126,12 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
     if (name == 'Facebook') return allowFacebook;
     if (name == 'Instagram') return allowInstagram;
     return allowOther;
+  }
+
+  String _fmt(dynamic v) {
+    final n = double.tryParse(v.toString()) ?? 0;
+    if (n == n.roundToDouble()) return n.toInt().toString();
+    return n.toStringAsFixed(2);
   }
 
   Future<void> _submit() async {
@@ -130,8 +152,6 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
       UserMessage.show(context, "Daily limit reached", type: 'error');
       return;
     }
-
-    setState(() => submitting = true);
     try {
       final res = await ApiClient.post("promo_submit.php", {
         "platform": selectedPlatform,
@@ -156,7 +176,6 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
     } catch (_) {
       if (mounted) UserMessage.show(context, "Network error", type: 'error');
     }
-    if (mounted) setState(() => submitting = false);
   }
 
   void _pasteUrl() async {
@@ -172,91 +191,85 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
     return Scaffold(
       backgroundColor: const Color(0xFF05070F),
       body: SafeArea(
-        child: loading
-            ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
-            : Column(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
                 children: [
-                  // Header
-                  Padding(
-                    padding: const EdgeInsets.all(16),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF111726),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
+                      ),
+                      child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      "VIDEO PROMOTION",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A1025),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFFF4D8D).withOpacity(0.6)),
+                    ),
                     child: Row(
                       children: [
-                        GestureDetector(
-                          onTap: () => Navigator.pop(context),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF111726),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
-                            ),
-                            child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            "VIDEO PROMOTION",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0A1025),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFFF4D8D).withOpacity(0.6)),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.account_balance_wallet, color: Colors.yellow, size: 15),
-                              const SizedBox(width: 6),
-                              Text(
-                                "৳ ${(balance + winningBalance).toStringAsFixed(0)}",
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                              ),
-                            ],
-                          ),
+                        const Icon(Icons.account_balance_wallet, color: Colors.yellow, size: 15),
+                        const SizedBox(width: 6),
+                        Text(
+                          "৳ ${_fmt(balance + winningBalance)}",
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ],
                     ),
                   ),
-
-                  // Tabs
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0E1322),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
-                      ),
-                      child: Row(
-                        children: [
-                          _tabBtn("Video Submit", 0),
-                          _tabBtn("Rewards & Rules", 1),
-                          _tabBtn("History", 2),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  Expanded(
-                    child: _tab == 0
-                        ? _buildSubmitTab()
-                        : _tab == 1
-                            ? _buildRulesTab()
-                            : _buildHistoryTab(),
-                  ),
                 ],
               ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0E1322),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
+                ),
+                child: Row(
+                  children: [
+                    _tabBtn("Video Submit", 0),
+                    _tabBtn("Rewards & Rules", 1),
+                    _tabBtn("History", 2),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: _tab == 0
+                  ? _buildSubmitTab()
+                  : _tab == 1
+                      ? _buildRulesTab()
+                      : _buildHistoryTab(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -288,10 +301,10 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
   }
 
   Widget _buildSubmitTab() {
+    final allowedPlatforms = platforms.where((p) => _platformAllowed(p)).toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Daily limit
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -324,18 +337,15 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
           ),
         ),
         const SizedBox(height: 20),
-
-        // Platform selector
         const Text("Select Platform", style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
         Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: platforms.map((p) {
-            final allowed = _platformAllowed(p);
-            final active = selectedPlatform == p && allowed;
+          children: allowedPlatforms.map((p) {
+            final active = selectedPlatform == p;
             return GestureDetector(
-              onTap: allowed ? () => setState(() => selectedPlatform = p) : null,
+              onTap: () => setState(() => selectedPlatform = p),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
@@ -353,7 +363,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
                     Text(
                       p,
                       style: TextStyle(
-                        color: allowed ? (active ? Colors.white : Colors.white70) : Colors.white24,
+                        color: active ? Colors.white : Colors.white70,
                         fontWeight: active ? FontWeight.bold : FontWeight.normal,
                       ),
                     ),
@@ -364,8 +374,6 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
           }).toList(),
         ),
         const SizedBox(height: 20),
-
-        // Video URL
         const Text("Video Link / URL", style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Container(
@@ -406,32 +414,18 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
           ),
         ),
         const SizedBox(height: 20),
-
-        // Stats
         const Text("Current Video Statistics", style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(
-              child: _statField(
-                "Views (Min $minViews)",
-                Icons.visibility,
-                viewsCtrl,
-              ),
-            ),
+            Expanded(child: _statField("Views (Min $minViews)", Icons.visibility, viewsCtrl)),
             const SizedBox(width: 10),
-            Expanded(
-              child: _statField("Likes", Icons.thumb_up, likesCtrl),
-            ),
+            Expanded(child: _statField("Likes", Icons.thumb_up, likesCtrl)),
             const SizedBox(width: 10),
-            Expanded(
-              child: _statField("Comments", Icons.comment, commentsCtrl),
-            ),
+            Expanded(child: _statField("Comments", Icons.comment, commentsCtrl)),
           ],
         ),
         const SizedBox(height: 20),
-
-        // Estimated payout card
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -439,10 +433,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFFFC107).withOpacity(0.5)),
             boxShadow: [
-              BoxShadow(
-                color: const Color(0xFFFFC107).withOpacity(0.15),
-                blurRadius: 20,
-              ),
+              BoxShadow(color: const Color(0xFFFFC107).withOpacity(0.15), blurRadius: 20),
             ],
           ),
           child: Column(
@@ -452,33 +443,25 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
                 children: [
                   const Icon(Icons.monetization_on, color: Color(0xFFFFC107), size: 24),
                   const SizedBox(width: 8),
-                  const Text(
-                    "Estimated Payout",
-                    style: TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
+                  const Text("Estimated Payout", style: TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold, fontSize: 15)),
                   const Spacer(),
-                  Text(
-                    "৳${_estimated.toStringAsFixed(1)}",
-                    style: const TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold, fontSize: 24),
-                  ),
+                  Text("৳${_fmt(_estimated)}", style: const TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold, fontSize: 24)),
                 ],
               ),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _payoutBox("Views Rate", "+৳${(double.tryParse(viewsCtrl.text) ?? 0) * rateViews}")),
+                  Expanded(child: _payoutBox("Views Rate", "+৳${_fmt((double.tryParse(viewsCtrl.text) ?? 0) * _rateFor(selectedPlatform))}")),
                   const SizedBox(width: 8),
-                  Expanded(child: _payoutBox("Likes Bonus", "+৳${(double.tryParse(likesCtrl.text) ?? 0) * bonusLikes}")),
+                  Expanded(child: _payoutBox("Likes Bonus", "+৳${_fmt((double.tryParse(likesCtrl.text) ?? 0) * bonusLikes)}")),
                   const SizedBox(width: 8),
-                  Expanded(child: _payoutBox("Comments Bonus", "+৳${(double.tryParse(commentsCtrl.text) ?? 0) * bonusComments}")),
+                  Expanded(child: _payoutBox("Comments Bonus", "+৳${_fmt((double.tryParse(commentsCtrl.text) ?? 0) * bonusComments)}")),
                 ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 20),
-
-        // Submit button
         SizedBox(
           height: 56,
           child: ElevatedButton.icon(
@@ -489,14 +472,9 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
               elevation: 6,
               shadowColor: const Color(0xFFFF4D8D).withOpacity(0.5),
             ),
-            onPressed: submitting ? null : _submit,
-            icon: submitting
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Icon(Icons.send),
-            label: const Text(
-              "Submit for Review",
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
+            onPressed: _submit,
+            icon: const Icon(Icons.send),
+            label: const Text("Submit for Review", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           ),
         ),
         const SizedBox(height: 24),
@@ -505,6 +483,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
   }
 
   Widget _buildRulesTab() {
+    final rulesList = promoRules.split('\n').where((l) => l.trim().isNotEmpty).toList();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -518,12 +497,15 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text("Rewards",
-                  style: TextStyle(color: Color(0xFFFFC107), fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text("Rewards", style: TextStyle(color: Color(0xFFFFC107), fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              _ruleRow("Rate per View", "৳$rateViews"),
-              _ruleRow("Bonus per Like", "৳$bonusLikes"),
-              _ruleRow("Bonus per Comment", "৳$bonusComments"),
+              _ruleRow("YouTube Rate per View", "৳${_fmt(rateYoutube)}"),
+              _ruleRow("TikTok Rate per View", "৳${_fmt(rateTiktok)}"),
+              _ruleRow("Facebook Rate per View", "৳${_fmt(rateFacebook)}"),
+              _ruleRow("Instagram Rate per View", "৳${_fmt(rateInstagram)}"),
+              _ruleRow("Other Rate per View", "৳${_fmt(rateOther)}"),
+              _ruleRow("Bonus per Like", "৳${_fmt(bonusLikes)}"),
+              _ruleRow("Bonus per Comment", "৳${_fmt(bonusComments)}"),
               _ruleRow("Minimum Views", "$minViews"),
               _ruleRow("Daily Limit", "$dailyLimit videos"),
             ],
@@ -537,19 +519,18 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text("Rules", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              SizedBox(height: 10),
-              Text("1. Upload video on any listed platform with minimum required views.",
-                  style: TextStyle(color: Colors.white70, height: 1.8)),
-              Text("2. Paste the video URL and enter the current stats.",
-                  style: TextStyle(color: Colors.white70, height: 1.8)),
-              Text("3. Submit for review. Admin will verify and approve.",
-                  style: TextStyle(color: Colors.white70, height: 1.8)),
-              Text("4. Approved amount will be added to your winning balance.",
-                  style: TextStyle(color: Colors.white70, height: 1.8)),
+              const Text("Rules", style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              if (rulesList.isEmpty)
+                const Text("No rules set by admin.", style: TextStyle(color: Colors.white54))
+              else
+                ...rulesList.map((line) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(line, style: const TextStyle(color: Colors.white70, height: 1.6)),
+                    )),
             ],
           ),
         ),
@@ -593,7 +574,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
           final h = history[i];
           final status = (h['status'] ?? '').toString().toLowerCase();
           Color color = Colors.orange;
-          if (status == 'approved') color = Colors.greenAccent;
+          if (status == 'approved') color = const Color(0xFF00E676);
           if (status == 'rejected') color = Colors.redAccent;
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
@@ -601,7 +582,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
             decoration: BoxDecoration(
               color: const Color(0xFF0B0F1C),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: color.withOpacity(0.4)),
+              border: Border.all(color: color.withOpacity(0.5)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -638,10 +619,8 @@ class _AppPromotionScreenState extends State<AppPromotionScreen>
                   children: [
                     const Icon(Icons.monetization_on, color: Color(0xFFFFC107), size: 16),
                     const SizedBox(width: 4),
-                    Text(
-                      "৳${h['estimated_amount']}",
-                      style: const TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold),
-                    ),
+                    Text("৳${_fmt(h['estimated_amount'])}",
+                        style: const TextStyle(color: Color(0xFFFFC107), fontWeight: FontWeight.bold)),
                     const Spacer(),
                     Text("${h['created_at']}", style: const TextStyle(color: Colors.white38, fontSize: 11)),
                   ],

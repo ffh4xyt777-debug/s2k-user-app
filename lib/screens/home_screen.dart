@@ -66,6 +66,27 @@ class _HomeScreenState extends State<HomeScreen>
     _bellScale = Tween<double>(begin: 1.0, end: 1.2).animate(
       CurvedAnimation(parent: _bellController, curve: Curves.elasticOut),
     );
+    _balanceTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      try {
+        final res = await ApiClient.get("info.php");
+        if (res['status'] == 'success' && res['user'] != null) {
+          if (mounted) setState(() {
+            user = res['user'];
+            unread = res['unread_notifications'] ?? unread;
+          });
+        }
+      } catch (_) {}
+    });
+    _sliderTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (mounted && sliders.length > 1 && _pageCtrl.hasClients) {
+        final next = (_currentSlide + 1) % sliders.length;
+        _pageCtrl.animateToPage(
+          next,
+          duration: const Duration(milliseconds: 400),
+          curve: Curves.easeInOut,
+        );
+      }
+    });
     Timer.periodic(const Duration(seconds: 4), (_) {
       if (mounted) {
         _bellController.forward(from: 0).then((_) {
@@ -129,6 +150,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _sliderTimer?.cancel();
+    _balanceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _bellController.dispose();
     _pageCtrl.dispose();
@@ -330,9 +353,10 @@ class _HomeScreenState extends State<HomeScreen>
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
-        child: _currentTab == 1
-            ? const _ProfileView()
-            : RefreshIndicator(
+        child: IndexedStack(
+          index: _currentTab,
+          children: [
+            RefreshIndicator(
           color: AppTheme.primary,
           backgroundColor: AppTheme.card,
           onRefresh: _refresh,
@@ -514,7 +538,7 @@ class _HomeScreenState extends State<HomeScreen>
                     const SizedBox(height: 22),
                   ],
 
-                  const SizedBox(height: 80),
+                  const SizedBox(height: 8),
                 ],
               ),
 
@@ -543,6 +567,9 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ],
           ),
+        ),
+            const _ProfileView(),
+          ],
         ),
       ),
       bottomNavigationBar: _buildBottomNav(),
@@ -747,6 +774,7 @@ class _SliderCardState extends State<_SliderCard>
                         )
                       : CachedNetworkImage(
                           imageUrl: widget.imgUrl,
+                          fadeInDuration: Duration.zero,
                           fit: BoxFit.cover,
                           memCacheWidth: 500,
                           placeholder: (_, __) => Container(
@@ -864,6 +892,7 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                           ? Image(image: widget.imageProvider!, fit: BoxFit.cover, gaplessPlayback: true)
                           : CachedNetworkImage(
                               imageUrl: imgUrl,
+                              fadeInDuration: Duration.zero,
                               fit: BoxFit.cover,
                               memCacheWidth: 300,
                               placeholder: (_, __) => Container(
@@ -1348,6 +1377,7 @@ class _ProfileViewState extends State<_ProfileView>
     if (avatarUrl.isNotEmpty) {
       return CachedNetworkImage(
         imageUrl: avatarUrl,
+        fadeInDuration: Duration.zero,
         fit: BoxFit.cover,
         placeholder: (_, __) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
         errorWidget: (_, __, ___) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
