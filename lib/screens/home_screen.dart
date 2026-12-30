@@ -157,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     if (!mounted) return;
     setState(() {});
-    // ইমেজ প্রি-ক্যাশ
+    // Preload images quickly so cards show immediately
     _precacheImages();
   }
 
@@ -653,11 +653,11 @@ class _SliderCardState extends State<_SliderCard>
                           widget.imgUrl,
                           fit: BoxFit.cover,
                           gaplessPlayback: true,
-                          cacheWidth: 600,
+                          cacheWidth: 500,
                           loadingBuilder: (_, child, prog) => prog == null
                               ? child
                               : Container(
-                                  color: const Color(0xFF071633),
+                                  color: const Color(0xFF0E1220),
                                   child: Center(
                                     child: SizedBox(
                                       width: 22, height: 22,
@@ -773,11 +773,11 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                               imgUrl,
                               fit: BoxFit.cover,
                               gaplessPlayback: true,
-                              cacheWidth: 400,
+                              cacheWidth: 300,
                               loadingBuilder: (_, child, prog) => prog == null
                                   ? child
                                   : Container(
-                                      color: const Color(0xFF071738),
+                                      color: AppTheme.card,
                                       child: Center(
                                         child: SizedBox(
                                           width: 22, height: 22,

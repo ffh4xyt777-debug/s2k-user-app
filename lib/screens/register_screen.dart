@@ -1,3 +1,5 @@
+import 'package:crypto/crypto.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -25,10 +27,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool obscure2 = true;
   bool busy = false;
 
-  Future<String> _getDeviceId() async {
-    final plugin = DeviceInfoPlugin();
-    final android = await plugin.androidInfo;
-    return android.id;
+  Future<Map<String, String>> _getDeviceInfo() async {
+    final info = await DeviceInfoPlugin().androidInfo;
+
+    final raw =
+        "${info.id}-${info.model}-${info.board}-${info.manufacturer}-${info.fingerprint}";
+
+    final fingerprint =
+        sha256.convert(utf8.encode(raw)).toString();
+
+    return {
+      'device_id': info.id,
+      'device_fingerprint': fingerprint,
+    };
   }
 
   void _toggleLanguage() async {
@@ -151,13 +162,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     setState(() => busy = true);
     try {
-      final deviceId = await _getDeviceId();
+      final deviceInfo = await _getDeviceInfo();
       final res = await ApiClient.post("register.php", {
         "username": username,
         "email": email,
         "phone": phone,
         "password": password,
-        "device_id": deviceId,
+        "device_id": deviceInfo['device_id'],
+        "device_fingerprint": deviceInfo['device_fingerprint'],
       });
 
       if (res['status'] == 'success') {

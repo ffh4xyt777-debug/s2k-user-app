@@ -4,6 +4,8 @@ import '../core/theme.dart';
 import '../core/api_client.dart';
 import '../core/user_message.dart';
 import 'transaction_history_screen.dart';
+import 'add_money_screen.dart';
+import 'withdraw_screen.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -173,7 +175,22 @@ class _WalletScreenState extends State<WalletScreen> {
                       "Add Money",
                       Icons.add,
                       const Color(0xFF2563EB),
-                      () {},
+                      () {
+                        Navigator.push(
+                          context,
+                          PageRouteBuilder(
+                            transitionDuration: const Duration(milliseconds: 280),
+                            pageBuilder: (_, __, ___) => const AddMoneyScreen(),
+                            transitionsBuilder: (_, animation, __, child) {
+                              final slide = Tween<Offset>(
+                                begin: const Offset(1, 0),
+                                end: Offset.zero,
+                              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+                              return SlideTransition(position: slide, child: child);
+                            },
+                          ),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -182,7 +199,22 @@ class _WalletScreenState extends State<WalletScreen> {
                       "Withdraw",
                       Icons.arrow_upward,
                       const Color(0xFF16A34A),
-                      () {},
+                      () {
+                        Navigator.push(
+                          context,
+                          PageRouteBuilder(
+                            transitionDuration: const Duration(milliseconds: 280),
+                            pageBuilder: (_, __, ___) => const WithdrawScreen(),
+                            transitionsBuilder: (_, animation, __, child) {
+                              final slide = Tween<Offset>(
+                                begin: const Offset(1, 0),
+                                end: Offset.zero,
+                              ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+                              return SlideTransition(position: slide, child: child);
+                            },
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
