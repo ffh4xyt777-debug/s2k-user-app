@@ -491,8 +491,15 @@ class _HomeScreenState extends State<HomeScreen>
                 highlightColor: Colors.transparent,
                 onTap: () {
                   if (i == 4) {
-                    Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => const ProfileScreen()));
+                    setState(() {
+                      _navIndex = i;
+                      _currentTab = 1;
+                    });
+                  } else if (i == 2) {
+                    setState(() {
+                      _navIndex = i;
+                      _currentTab = 0;
+                    });
                   } else {
                     setState(() => _navIndex = i);
                   }
