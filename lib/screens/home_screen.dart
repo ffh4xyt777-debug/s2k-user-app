@@ -1,4 +1,5 @@
 import 'wallet_screen.dart';
+import 'developer_profile_screen.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:math' as math;
 import 'dart:io';
@@ -1007,7 +1008,7 @@ class _ProfileViewState extends State<_ProfileView>
       final res = await ApiClient.uploadImage(
         "upload_avatar.php",
         file,
-        {"user_id": "\${ApiClient.userId}"},
+        {"user_id": "${ApiClient.userId}"},
       );
 
       if (res['status'] == 'success') {
@@ -1180,11 +1181,11 @@ class _ProfileViewState extends State<_ProfileView>
                 const SizedBox(height: 4),
                 Center(
                   child: GestureDetector(
-                    onTap: () => _copyId("S2K TOUR ID: \$s2kId"),
+                    onTap: () => _copyId("S2K TOUR ID: $s2kId"),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text("S2K TOUR ID \$s2kId", style: const TextStyle(fontSize: 13, color: Colors.white70)),
+                        Text("S2K TOUR ID $s2kId", style: const TextStyle(fontSize: 13, color: Colors.white70)),
                         const SizedBox(width: 6),
                         Icon(Icons.copy, size: 15, color: AppTheme.primary),
                       ],
@@ -1196,7 +1197,7 @@ class _ProfileViewState extends State<_ProfileView>
                 const SizedBox(height: 22),
                 Row(
                   children: [
-                    Expanded(child: _statBox("\$totalMatches", "TOTAL MATCHES")),
+                    Expanded(child: _statBox("$totalMatches", "TOTAL MATCHES")),
                     const SizedBox(width: 10),
                     Expanded(child: _statBox(balance, "BDT\nBALANCE", highlight: true)),
                     const SizedBox(width: 10),
@@ -1210,7 +1211,9 @@ class _ProfileViewState extends State<_ProfileView>
                 _animatedMenuTile(Icons.menu_book, "All Rules", () {}),
                 _animatedMenuTile(Icons.casino, "Daily Spin", () {}),
                 _animatedMenuTile(Icons.bar_chart, "Leaderboard", () {}),
-                _animatedMenuTile(Icons.code, "Developer Profile", () {}),
+                _animatedMenuTile(Icons.code, "Developer Profile", () {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperProfileScreen()));
+                }),
                 const SizedBox(height: 22),
                 SizedBox(
                   height: 54,
