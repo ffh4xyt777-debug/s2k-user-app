@@ -51,6 +51,8 @@ class _HomeScreenState extends State<HomeScreen>
   int _currentSlide = 0;
   final PageController _pageCtrl = PageController();
   final Map<String, ImageProvider> _imageCache = {};
+  Timer? _sliderTimer;
+  Timer? _balanceTimer;
 
   late AnimationController _bellController;
   late Animation<double> _bellScale;
