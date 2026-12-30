@@ -353,7 +353,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
-                              borderSide: const BorderSide(color: AppTheme.primary),
+                              borderSide: BorderSide(color: AppTheme.primary),
                             ),
                           ),
                         ),
@@ -388,7 +388,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppTheme.primary),
+                        borderSide: BorderSide(color: AppTheme.primary),
                       ),
                     ),
                   ),

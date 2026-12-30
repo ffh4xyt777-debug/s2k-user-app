@@ -145,7 +145,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
       backgroundColor: const Color(0xFF05070F),
       body: SafeArea(
         child: loading
-            ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+            ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
             : ListView(
                 physics: const BouncingScrollPhysics(),
                 padding: const EdgeInsets.all(16),
@@ -461,7 +461,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+                              borderSide: BorderSide(color: AppTheme.primary, width: 1.5),
                             ),
                           ),
                         ),
