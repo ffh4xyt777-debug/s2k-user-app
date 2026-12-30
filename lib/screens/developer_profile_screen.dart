@@ -137,7 +137,7 @@ class _DeveloperProfileScreenState extends State<DeveloperProfileScreen>
         ),
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
+          ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : ListView(
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.all(20),
