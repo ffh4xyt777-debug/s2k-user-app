@@ -57,7 +57,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
     setState(() => _loading[key] = true);
     try {
       final res = await ApiClient.get(
-          "transactions.php?user_id=${ApiClient.userId}&tab=$key");
+          "transactions.php?tab=$key");
       if (res['status'] == 'success') {
         _data[key] = res['data'] ?? [];
         _loaded[key] = true;

@@ -45,7 +45,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<void> _loadProfileFast() async {
     try {
       final res =
-          await ApiClient.get("profile_info.php?user_id=${ApiClient.userId}");
+          await ApiClient.get("profile_info.php");
       if (res['status'] == 'success') {
         setState(() {
           user = res['user'];

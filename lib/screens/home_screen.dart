@@ -125,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen>
     // প্রথমে API থেকে ডাটা আনি
     try {
       final results = await Future.wait([
-        ApiClient.get("info.php?user_id=${ApiClient.userId}"),
+        ApiClient.get("info.php"),
         ApiClient.get("home_data.php"),
       ]);
 

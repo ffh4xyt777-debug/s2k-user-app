@@ -24,7 +24,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _load() async {
     setState(() => loading = true);
     try {
-      final res = await ApiClient.get("notifications.php?user_id=${ApiClient.userId}");
+      final res = await ApiClient.get("notifications.php");
       if (res['status'] == 'success') {
         notifications = res['data'] ?? [];
       }

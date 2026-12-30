@@ -26,7 +26,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Future<void> _loadWallet() async {
     try {
-      final res = await ApiClient.get("wallet_info.php?user_id=${ApiClient.userId}");
+      final res = await ApiClient.get("wallet_info.php");
       if (res['status'] == 'success') {
         setState(() {
           available = _fmt(res['available_balance']);

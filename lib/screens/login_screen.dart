@@ -59,7 +59,8 @@ class _LoginScreenState extends State<LoginScreen> {
         final name = user['username'] ?? userInput;
         final s2kId = user['s2k_id']?.toString() ?? (id > 0 ? "#$id" : "#0");
 
-        await ApiClient.saveUser(id, name, s2kId);
+        final authToken = res['token']?.toString();
+        await ApiClient.saveUser(id, name, s2kId, authToken: authToken);
         try {
           await PushService.init();
         } catch (_) {}
