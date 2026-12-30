@@ -46,6 +46,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
   Future<void> _loadWithdrawInfo() async {
     try {
       final res = await ApiClient.get("withdraw_info.php");
+      print("WITHDRAW_INFO RESPONSE: $res");
       if (res['status'] == 'success') {
         setState(() {
           winningBalance = double.tryParse("${res['winning_balance'] ?? 0}") ?? 0;
@@ -155,9 +156,14 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
-        child: loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
+        child: RefreshIndicator(
+                color: AppTheme.primary,
+                backgroundColor: const Color(0xFF0B0F1C),
+                onRefresh: () async {
+                  await _loadWithdrawInfo();
+                },
+                child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 children: [
                   // Header
@@ -442,6 +448,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
                   const SizedBox(height: 24),
                 ],
               ),
+            ),
       ),
     );
   }

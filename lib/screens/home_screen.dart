@@ -1,3 +1,7 @@
+import 'wallet_screen.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:math' as math;
+import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen>
   int unread = 0;
   bool noticeShown = false;
   int _navIndex = 2;
+  int _currentTab = 0; // 0 = home, 1 = profile
   int _currentSlide = 0;
   final PageController _pageCtrl = PageController();
   final Map<String, ImageProvider> _imageCache = {};
@@ -244,7 +249,9 @@ class _HomeScreenState extends State<HomeScreen>
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
-        child: RefreshIndicator(
+        child: _currentTab == 1
+            ? const _ProfileView()
+            : RefreshIndicator(
           color: AppTheme.primary,
           backgroundColor: AppTheme.card,
           onRefresh: _refresh,
