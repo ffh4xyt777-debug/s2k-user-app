@@ -357,7 +357,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                 style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold),
               ),
               Text(
-                "DBG: total=$totalSlots group=$groupSize type=$matchType booked=${bookedSlots.length} loading=$loading",
+                "DBG: total=$totalSlots raw=${match?['total_slots']} keys=${match?.keys.join(',') ?? 'null'}",
                 style: const TextStyle(color: Colors.amber, fontSize: 11),
               ),
               const SizedBox(height: 6),
