@@ -201,7 +201,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
   Widget _slotTile(int slot, String name, bool isMe, {bool compact = false}) {
     final booked = name.isNotEmpty;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 8 : 10),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 8 : 10),
       decoration: BoxDecoration(
         color: isMe
             ? const Color(0xFF102A43)
