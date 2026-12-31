@@ -64,8 +64,33 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
   Future<void> _load() async {
     setState(() => loading = true);
 
+    // CLIENT-SIDE LOGIN CHECK (server still enforces auth)
+    if (ApiClient.userId == null || ApiClient.token == null || ApiClient.token!.isEmpty) {
+      if (mounted) {
+        setState(() => loading = false);
+        UserMessage.show(context, "Please login first", type: 'error');
+        Navigator.pop(context);
+      }
+      return;
+    }
+
     try {
       final res = await ApiClient.get("match_details.php?match_id=${widget.matchId}");
+
+      // DBG (only status/message/total - NO token)
+      // ignore: avoid_print
+      print("DETAILS_RES: status=${res['status']} msg=${res['message']} total=${res['match']?['total_slots']}");
+
+      // If server rejects auth (expired/invalid token), stop and ask to login again
+      if (res['status'] != 'success' &&
+          (res['message'] ?? '').toString().toLowerCase().contains('unauthorized')) {
+        if (mounted) {
+          setState(() => loading = false);
+          UserMessage.show(context, "Session expired. Please login again", type: 'error');
+          Navigator.pop(context);
+        }
+        return;
+      }
       final info = await ApiClient.get("info.php");
 
       if (res['status'] == 'success') {
