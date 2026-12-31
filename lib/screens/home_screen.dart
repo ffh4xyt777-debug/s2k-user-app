@@ -28,6 +28,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  bool _firstLoadDone = false;
   Map<String, dynamic>? user;
   static Map<String, dynamic>? _cachedUser;
   static List<dynamic>? _cachedSliders;
@@ -262,11 +263,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _refresh();
-    }
-  }
+  
 
   // নীরবে রিফ্রেশ (কোনো মেসেজ নয়, ১ সেকেন্ডে)
   Future<void> _refresh() async {
@@ -726,7 +723,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver
                   categoryTitle: '${cat['title'] ?? ''}',
                 ),
               ),
-            ).then((_) => _refresh());
+            );
           },
         );
       },
@@ -1024,7 +1021,6 @@ class _ProfileViewState extends State<_ProfileView>
   int totalMatches = 0;
   double totalWon = 0;
   bool loading = true;
-  bool _firstLoadDone = false;
   File? _localImage;
   bool uploading = false;
   late AnimationController _rotationController;
@@ -1358,15 +1354,15 @@ class _ProfileViewState extends State<_ProfileView>
                   _loadProfileFast();
                 }),
                 _animatedMenuTile(Icons.menu_book, "All Rules", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchRulesScreen())).then((_) => _refresh());
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchRulesScreen()));
                 }),
                 _animatedMenuTile(Icons.casino, "Daily Spin", () {}),
                 _animatedMenuTile(Icons.bar_chart, "Leaderboard", () {}),
                 _animatedMenuTile(Icons.campaign, "App Promotion", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AppPromotionScreen())).then((_) => _refresh());
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AppPromotionScreen()));
                 }),
                 _animatedMenuTile(Icons.code, "Developer Profile", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperProfileScreen())).then((_) => _refresh());
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperProfileScreen()));
                 }),
                 const SizedBox(height: 22),
                 SizedBox(
@@ -1885,13 +1881,7 @@ class _BanDialogState extends State<_BanDialog>
 // ─────────────────────────────────────────────
 // Floating Support Button with gentle bounce
 // ─────────────────────────────────────────────
-class _FloatingSupportButton extends StatefulWidget {
-  final VoidCallback onTap;
-  const _FloatingSupportButton({required this.onTap});
 
-  @override
-  State<_FloatingSupportButton> createState() => _FloatingSupportButtonState();
-}
 
 class _FloatingSupportButtonState extends State<_FloatingSupportButton>
     with SingleTickerProviderStateMixin {
@@ -1949,4 +1939,12 @@ class _FloatingSupportButtonState extends State<_FloatingSupportButton>
   }
 }
 
+}
+
+class _FloatingSupportButton extends StatefulWidget {
+  final VoidCallback onTap;
+  const _FloatingSupportButton({required this.onTap});
+
+  @override
+  State<_FloatingSupportButton> createState() => _FloatingSupportButtonState();
 }

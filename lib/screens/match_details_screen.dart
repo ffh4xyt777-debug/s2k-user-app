@@ -113,7 +113,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           matchType: match?.matchType ?? 'Solo',
           matchDate: match?.matchDate ?? '',
           entryFee: match?.entryFee ?? 0,
-          totalSlotsHint: match?.totalSlots ?? totalSlots,
+          totalSlotsHint: match?.totalSlots ?? 0,
         ),
       ),
     ).then((_) => _load());

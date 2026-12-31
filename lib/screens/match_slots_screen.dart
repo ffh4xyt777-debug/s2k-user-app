@@ -292,7 +292,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
                                 ),
                               ),
                               if (isMe)
-                                const Icon(Icons.edit, color: AppTheme.primary, size: 16),
+                                Icon(Icons.edit, color: AppTheme.primary, size: 16),
                             ],
                           ),
                         ),
