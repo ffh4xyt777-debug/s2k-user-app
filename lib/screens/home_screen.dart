@@ -953,7 +953,9 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              c['subtitle'] ?? 'Matches Live',
+                              (c['match_count'] != null && int.tryParse('${c['match_count']}') != null)
+                                  ? '${c['match_count']} Matches Live'
+                                  : (c['subtitle'] ?? 'Matches Live'),
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 11, color: Colors.greenAccent),
                             ),
