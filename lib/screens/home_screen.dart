@@ -26,7 +26,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver
+class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   bool _firstLoadDone = false;
   Map<String, dynamic>? user;
@@ -1881,7 +1881,6 @@ class _BanDialogState extends State<_BanDialog>
 // ─────────────────────────────────────────────
 // Floating Support Button with gentle bounce
 // ─────────────────────────────────────────────
-
 
 class _FloatingSupportButtonState extends State<_FloatingSupportButton>
     with SingleTickerProviderStateMixin {
