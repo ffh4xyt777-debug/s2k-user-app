@@ -410,7 +410,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       children: [
         Expanded(
           child: totalSlots <= 0
-              ? const Center(
+              ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
