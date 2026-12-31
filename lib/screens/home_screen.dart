@@ -26,7 +26,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Map<String, dynamic>? user;
   static Map<String, dynamic>? _cachedUser;
@@ -62,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _bellController = AnimationController(
       vsync: this,
@@ -154,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sliderTimer?.cancel();
     _balanceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -229,8 +231,41 @@ class _HomeScreenState extends State<HomeScreen>
     _savePrefsCache();
     if (!mounted) return;
     setState(() {});
-    // Preload images quickly so cards show immediately
-    _precacheImages();
+    // Preload images only on first load (avoid re-caching on refresh)
+    if (!_firstLoadDone) {
+      _firstLoadDone = true;
+      _precacheImages();
+      _prefetchMatchLists();
+    }
+  }
+
+  // Pre-fetch match list for each category and cache in SharedPreferences
+  Future<void> _prefetchMatchLists() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      // gather all categories from current data
+      final List<dynamic> allCats = [];
+      categories.forEach((k, v) {
+        if (v is List) allCats.addAll(v);
+      });
+      for (final c in allCats) {
+        final cid = int.tryParse('${c['id']}') ?? 0;
+        if (cid <= 0) continue;
+        try {
+          final res = await ApiClient.get("matches_list.php?category_id=$cid");
+          if (res['status'] == 'success') {
+            await prefs.setString("cache_matches_cat_$cid", jsonEncode(res['data'] ?? []));
+          }
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+    }
   }
 
   // নীরবে রিফ্রেশ (কোনো মেসেজ নয়, ১ সেকেন্ডে)
@@ -297,6 +332,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _openNotifications() async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+    _refresh();
     if (mounted) setState(() => unread = 0);
     WidgetsBinding.instance.addObserver(this);
     _restoreCache();
@@ -474,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen>
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
-                        gradient: const LinearGradient(colors: [Color(0xFF071633), Color(0xFF1C2B6E)]),
+                        color: const Color(0xFF0A0E14),
                       ),
                       padding: const EdgeInsets.all(18),
                       child: Column(
@@ -550,23 +586,8 @@ class _HomeScreenState extends State<HomeScreen>
               Positioned(
                 right: 16,
                 bottom: 16,
-                child: GestureDetector(
+                child: _FloatingSupportButton(
                   onTap: _openSupport,
-                  child: Container(
-                    width: 56, height: 56,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.primary.withOpacity(0.5),
-                          blurRadius: 16,
-                          spreadRadius: 2,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(Icons.chat_bubble, color: Colors.white, size: 26),
-                  ),
                 ),
               ),
             ],
@@ -705,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen>
                   categoryTitle: '${cat['title'] ?? ''}',
                 ),
               ),
-            );
+            ).then((_) => _refresh());
           },
         );
       },
@@ -778,7 +799,7 @@ class _SliderCardState extends State<_SliderCard>
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
-            color: const Color(0xFF071633),
+            color: const Color(0xFF0A0E14),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
@@ -794,15 +815,19 @@ class _SliderCardState extends State<_SliderCard>
                       : CachedNetworkImage(
                           imageUrl: widget.imgUrl,
                           fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
                           fit: BoxFit.cover,
                           memCacheWidth: 500,
                           placeholder: (_, __) => Container(
                             color: Colors.black,
-                            child: Center(
+                            child: const Center(
                               child: SizedBox(
-                                width: 22, height: 22,
+                                width: 22,
+                                height: 22,
                                 child: CircularProgressIndicator(
-                                    color: Colors.white38, strokeWidth: 2),
+                                  color: Colors.white38,
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
                           ),
@@ -810,19 +835,7 @@ class _SliderCardState extends State<_SliderCard>
                               child: Icon(Icons.image_not_supported, color: Colors.white38)),
                         ),
                 ),
-              if (widget.videoUrl.isNotEmpty)
-                Positioned(
-                  right: 12, bottom: 12,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white54),
-                    ),
-                    child: const Icon(Icons.play_arrow, color: Colors.white, size: 22),
-                  ),
-                ),
+
             ],
           ),
         ),
@@ -903,11 +916,7 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                   width: double.infinity,
                   decoration: const BoxDecoration(
                     borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF071738), Color(0xFF0F2D75)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: Color(0xFF0A0E14),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: imgUrl.isNotEmpty
@@ -916,15 +925,19 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
                           : CachedNetworkImage(
                               imageUrl: imgUrl,
                               fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
                               fit: BoxFit.cover,
                               memCacheWidth: 300,
                               placeholder: (_, __) => Container(
                                 color: Colors.black,
-                                child: Center(
+                                child: const Center(
                                   child: SizedBox(
-                                    width: 22, height: 22,
+                                    width: 22,
+                                    height: 22,
                                     child: CircularProgressIndicator(
-                                        color: Colors.white38, strokeWidth: 2),
+                                      color: Colors.white38,
+                                      strokeWidth: 2,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1011,6 +1024,7 @@ class _ProfileViewState extends State<_ProfileView>
   int totalMatches = 0;
   double totalWon = 0;
   bool loading = true;
+  bool _firstLoadDone = false;
   File? _localImage;
   bool uploading = false;
   late AnimationController _rotationController;
@@ -1042,7 +1056,7 @@ class _ProfileViewState extends State<_ProfileView>
         });
       }
     } catch (_) {}
-    if (mounted) setState(() => loading = false);
+    if (mounted && loading) setState(() => loading = false);
   }
 
   String _formatNumber(dynamic raw) {
@@ -1344,15 +1358,15 @@ class _ProfileViewState extends State<_ProfileView>
                   _loadProfileFast();
                 }),
                 _animatedMenuTile(Icons.menu_book, "All Rules", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchRulesScreen()));
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchRulesScreen())).then((_) => _refresh());
                 }),
                 _animatedMenuTile(Icons.casino, "Daily Spin", () {}),
                 _animatedMenuTile(Icons.bar_chart, "Leaderboard", () {}),
                 _animatedMenuTile(Icons.campaign, "App Promotion", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AppPromotionScreen()));
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const AppPromotionScreen())).then((_) => _refresh());
                 }),
                 _animatedMenuTile(Icons.code, "Developer Profile", () {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperProfileScreen()));
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const DeveloperProfileScreen())).then((_) => _refresh());
                 }),
                 const SizedBox(height: 22),
                 SizedBox(
@@ -1405,6 +1419,7 @@ class _ProfileViewState extends State<_ProfileView>
       return CachedNetworkImage(
         imageUrl: avatarUrl,
         fadeInDuration: Duration.zero,
+                          fadeOutDuration: Duration.zero,
         fit: BoxFit.cover,
         placeholder: (_, __) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
         errorWidget: (_, __, ___) => Image.asset(AppTheme.logoAsset, fit: BoxFit.cover),
@@ -1866,4 +1881,72 @@ class _BanDialogState extends State<_BanDialog>
       ),
     );
   }
+
+// ─────────────────────────────────────────────
+// Floating Support Button with gentle bounce
+// ─────────────────────────────────────────────
+class _FloatingSupportButton extends StatefulWidget {
+  final VoidCallback onTap;
+  const _FloatingSupportButton({required this.onTap});
+
+  @override
+  State<_FloatingSupportButton> createState() => _FloatingSupportButtonState();
+}
+
+class _FloatingSupportButtonState extends State<_FloatingSupportButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+    _anim = Tween<double>(begin: -5, end: 5).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (_, child) {
+        return Transform.translate(
+          offset: Offset(0, _anim.value),
+          child: child,
+        );
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: AppTheme.primary,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withOpacity(0.5),
+                blurRadius: 16,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: const Icon(Icons.chat_bubble, color: Colors.white, size: 26),
+        ),
+      ),
+    );
+  }
+}
+
 }

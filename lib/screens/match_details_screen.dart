@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../core/user_message.dart';
 import '../models/match_model.dart';
 import 'match_join_flow_screen.dart';
+import 'match_slots_screen.dart';
 
 class MatchDetailsScreen extends StatefulWidget {
   final int matchId;
@@ -100,120 +101,22 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
 
   void _openSlots() {
     if (!isJoined) {
-      _accessDenied("Join the match first to see players");
+      UserMessage.show(context, "Join the match first to see players", type: 'error');
       return;
     }
-
-    final totalSlots = match?.totalSlots ?? 0;
-    final groups = <int, List<int>>{};
-    for (int s = 1; s <= totalSlots; s++) {
-      final g = (s - 1) ~/ groupSize;
-      groups.putIfAbsent(g, () => []).add(s);
-    }
-
-    final bySlot = <int, Map<String, dynamic>>{};
-    for (final p in participants) {
-      final slot = _asInt(p['slot']);
-      if (slot > 0) bySlot[slot] = Map<String, dynamic>.from(p);
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF08111C),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        maxChildSize: 0.95,
-        builder: (_, scrollCtrl) => Column(
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.white24,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                "Match Slots",
-                style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                controller: scrollCtrl,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                children: [
-                  if (groupSize == 1)
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                        childAspectRatio: 3.2,
-                      ),
-                      itemCount: totalSlots,
-                      itemBuilder: (_, i) {
-                        final s = i + 1;
-                        final p = bySlot[s];
-                        final name = (p?['ff_ign'] ?? '').toString();
-                        final isMe = mySlots.contains(s);
-                        return _slotTile(s, name, isMe);
-                      },
-                    )
-                  else
-                    ...groups.entries.map((e) {
-                      final gIdx = e.key;
-                      final slots = e.value;
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF101B2D),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              "Group ${gIdx + 1}",
-                              style: const TextStyle(color: Colors.white38, fontSize: 11),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: slots.map((s) {
-                                final p = bySlot[s];
-                                final name = (p?['ff_ign'] ?? '').toString();
-                                final isMe = mySlots.contains(s);
-                                return Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                                    child: _slotTile(s, name, isMe, compact: true),
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                  const SizedBox(height: 20),
-                ],
-              ),
-            ),
-          ],
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MatchSlotsScreen(
+          matchId: widget.matchId,
+          categoryTitle: match?.categoryTitle ?? '',
+          matchType: match?.matchType ?? 'Solo',
+          matchDate: match?.matchDate ?? '',
+          entryFee: match?.entryFee ?? 0,
+          totalSlotsHint: match?.totalSlots ?? totalSlots,
         ),
       ),
-    );
+    ).then((_) => _load());
   }
 
   Widget _slotTile(int slot, String name, bool isMe, {bool compact = false}) {
@@ -486,51 +389,8 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
   }
 
   void _accessDenied(String msg) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF0A121C),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFF1565C0), borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.meeting_room, color: Colors.white),
-                ),
-                const SizedBox(width: 12),
-                const Text("Room Details", style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2A1414),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.lock, color: Colors.redAccent, size: 38),
-                  const SizedBox(height: 10),
-                  const Text("Access Denied", style: TextStyle(color: Colors.redAccent, fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    // Show a simple snackbar instead of a modal bottom sheet
+    UserMessage.show(context, msg, type: 'error');
   }
 
   @override
@@ -584,191 +444,84 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // ---- Top info box ----
         Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFF0D1117),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppTheme.primary.withOpacity(0.75), width: 1.3),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primary.withOpacity(0.15),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            color: const Color(0xFF0A0E14),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.primary.withOpacity(0.6), width: 1.2),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF1E2633),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            "#${m.id}",
-                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppTheme.primary.withOpacity(0.8), width: 1.5),
-                            color: const Color(0xFF101B2D),
-                          ),
-                          child: Icon(Icons.sports_esports, color: AppTheme.primary),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            m.title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              height: 1.35,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Icon(Icons.calendar_month, size: 16, color: AppTheme.primary),
-                        const SizedBox(width: 6),
-                        Text(
-                          m.matchDate,
-                          style: TextStyle(color: AppTheme.primary, fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF080B10),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Colors.white10),
-                      ),
-                      child: Column(
-                        children: [
-                          IntrinsicHeight(
-                            child: Row(
-                              children: [
-                                Expanded(child: _statTile(Icons.emoji_events, Colors.amber, "PRIZE", "${m.prizePool.toStringAsFixed(0)} TK")),
-                                _vDivider(),
-                                Expanded(child: _statTile(Icons.person, AppTheme.primary, "TYPE", m.matchType)),
-                                _vDivider(),
-                                Expanded(child: _statTile(Icons.monetization_on, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
-                              ],
-                            ),
-                          ),
-                          const Divider(color: Colors.white10, height: 1),
-                          IntrinsicHeight(
-                            child: Row(
-                              children: [
-                                Expanded(child: _statTile(Icons.gps_fixed, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
-                                _vDivider(),
-                                Expanded(child: _statTile(Icons.map, Colors.cyanAccent, "MAP", m.mapName)),
-                                _vDivider(),
-                                Expanded(child: _statTile(Icons.remove_red_eye_outlined, Colors.purpleAccent, "POV", m.pov)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text("Players Joined", style: TextStyle(color: Colors.white60, fontSize: 13)),
-                                  Text(
-                                    "${m.joinedCount}/${m.totalSlots}",
-                                    style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(6),
-                                child: LinearProgressIndicator(
-                                  value: progress,
-                                  minHeight: 7,
-                                  backgroundColor: Colors.white12,
-                                  valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        SizedBox(
-                          width: 100,
-                          height: 48,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isJoined ? Colors.green : AppTheme.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                            onPressed: isJoined ? null : _openJoinFlow,
-                            child: Text(
-                              isJoined ? "JOINED" : "JOIN",
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 4, 10, 12),
-                child: Row(
-                  children: [
-                    Expanded(child: _actionBtn(Icons.group, "SLOTS", _openSlots)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _actionBtn(Icons.meeting_room, "ROOM", _openRoom)),
-                    const SizedBox(width: 8),
-                    Expanded(child: _actionBtn(Icons.emoji_events, "PRIZES", _openPrizes)),
-                  ],
-                ),
-              ),
-            ],
+          child: Text(
+            m.title,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              height: 1.4,
+            ),
           ),
         ),
+
+        const SizedBox(height: 16),
+
+        // ---- #ID badge ----
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.primary,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              "#${m.id}",
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
+
+        // ---- 2x3 info grid ----
+        Row(
+          children: [
+            Expanded(child: _infoCard("Entry Type", m.matchType)),
+            const SizedBox(width: 10),
+            Expanded(child: _infoCard("Version", m.pov)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _infoCard("Map", m.mapName)),
+            const SizedBox(width: 10),
+            Expanded(child: _infoCard("Match Type", m.categoryTitle.isNotEmpty ? m.categoryTitle : m.matchType)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _infoCard("Entry Fee", "${m.entryFee.toStringAsFixed(0)} TK")),
+            const SizedBox(width: 10),
+            Expanded(child: _infoCard("Match Schedule", _formatSchedule(m.matchDate))),
+          ],
+        ),
+
         const SizedBox(height: 18),
+
+        // ---- Warning banner ----
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFF1D1408),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.amber.withOpacity(0.5)),
+            border: Border.all(color: Colors.amber.withOpacity(0.55)),
           ),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -784,11 +537,14 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+
+        const SizedBox(height: 20),
+
+        // ---- Match Instructions and Rules ----
         const Center(
           child: Text(
             "Match Instructions and Rules",
-            style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
+            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(height: 12),
@@ -796,9 +552,9 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF0D1117),
+            color: const Color(0xFF0A0E14),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.primary.withOpacity(0.35)),
+            border: Border.all(color: AppTheme.primary.withOpacity(0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -822,8 +578,124 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
             ],
           ),
         ),
+
+        const SizedBox(height: 18),
+
+        // ---- Players joined + JOIN button ----
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A0E14),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white10),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text("Players Joined", style: TextStyle(color: Colors.white60, fontSize: 13)),
+                        Text(
+                          "${m.joinedCount}/${m.totalSlots}",
+                          style: TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 7,
+                        backgroundColor: Colors.white12,
+                        valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              SizedBox(
+                width: 110,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isJoined ? Colors.green : AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: isJoined ? null : _openJoinFlow,
+                  child: Text(
+                    isJoined ? "JOINED" : "JOIN",
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // ---- SLOTS / ROOM / PRIZES ----
+        Row(
+          children: [
+            Expanded(child: _actionBtn(Icons.group, "SLOTS", _openSlots)),
+            const SizedBox(width: 8),
+            Expanded(child: _actionBtn(Icons.meeting_room, "ROOM", _openRoom)),
+            const SizedBox(width: 8),
+            Expanded(child: _actionBtn(Icons.emoji_events, "PRIZES", _openPrizes)),
+          ],
+        ),
         const SizedBox(height: 24),
       ],
+    );
+  }
+
+  String _formatSchedule(String raw) {
+    try {
+      final dt = DateTime.parse(raw.replaceAll(' ', 'T'));
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      final h24 = dt.hour;
+      final ampm = h24 >= 12 ? 'PM' : 'AM';
+      final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
+      final mm = dt.minute.toString().padLeft(2, '0');
+      return "${dt.day} ${months[dt.month - 1]} ${dt.year} at $h12:$mm $ampm";
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  Widget _infoCard(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A0E14),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
