@@ -411,9 +411,20 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         Expanded(
           child: totalSlots <= 0
               ? const Center(
-                  child: Text(
-                    "No slots available for this match",
-                    style: TextStyle(color: Colors.white54),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        "No slots available for this match",
+                        style: TextStyle(color: Colors.white54),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        "DBG: total=$totalSlots | raw=${match?['total_slots']} | type=${match?['total_slots'].runtimeType} | group=$groupSize",
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.amber, fontSize: 12),
+                      ),
+                    ],
                   ),
                 )
               : ListView(
