@@ -513,4 +513,11 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
       label: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
     );
   }
+
+  int _groupSizeFor(String type) {
+    final t = type.toLowerCase();
+    if (t.contains('duo')) return 2;
+    if (t.contains('squad')) return 4;
+    return 1;
+  }
 }
