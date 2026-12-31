@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../core/api_client.dart';
@@ -48,6 +50,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen> {
   @override
   void initState() {
     super.initState();
+    _restorePromoCache();
     _loadInfo();
     _loadHistory();
   }
@@ -61,11 +64,61 @@ class _AppPromotionScreenState extends State<AppPromotionScreen> {
     super.dispose();
   }
 
+  Future<void> _restorePromoCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final infoJson = prefs.getString('cache_promo_info');
+      final histJson = prefs.getString('cache_promo_history');
+      if (infoJson != null) {
+        final d = jsonDecode(infoJson);
+        final ss = d['settings'] ?? {};
+        if (mounted) setState(() {
+          dailyLimit = int.tryParse("${ss['daily_limit'] ?? 2}") ?? 2;
+          minViews = int.tryParse("${ss['min_views'] ?? 500}") ?? 500;
+          bonusLikes = double.tryParse("${ss['bonus_likes'] ?? 0}") ?? 0;
+          bonusComments = double.tryParse("${ss['bonus_comments'] ?? 0}") ?? 0;
+          rateYoutube = double.tryParse("${ss['rate_youtube'] ?? 0}") ?? 0;
+          rateTiktok = double.tryParse("${ss['rate_tiktok'] ?? 0}") ?? 0;
+          rateFacebook = double.tryParse("${ss['rate_facebook'] ?? 0}") ?? 0;
+          rateInstagram = double.tryParse("${ss['rate_instagram'] ?? 0}") ?? 0;
+          rateOther = double.tryParse("${ss['rate_other'] ?? 0}") ?? 0;
+          promoRules = (ss['promo_rules'] ?? '').toString();
+          allowYoutube = "${ss['allow_youtube']}" == '1';
+          allowTiktok = "${ss['allow_tiktok']}" == '1';
+          allowFacebook = "${ss['allow_facebook']}" == '1';
+          allowInstagram = "${ss['allow_instagram']}" == '1';
+          allowOther = "${ss['allow_other']}" == '1';
+          usedToday = int.tryParse("${d['used_today'] ?? 0}") ?? 0;
+          balance = double.tryParse("${d['balance'] ?? 0}") ?? 0;
+          winningBalance = double.tryParse("${d['winning_balance'] ?? 0}") ?? 0;
+        });
+      }
+      if (histJson != null) {
+        if (mounted) setState(() => history = jsonDecode(histJson));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _savePromoCache(Map<String, dynamic> info) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cache_promo_info', jsonEncode(info));
+    } catch (_) {}
+  }
+
+  Future<void> _saveHistoryCache(List<dynamic> list) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('cache_promo_history', jsonEncode(list));
+    } catch (_) {}
+  }
+
   Future<void> _loadInfo() async {
     try {
       final res = await ApiClient.get("promo_info.php");
       if (res['status'] == 'success') {
         if (!mounted) return;
+        _savePromoCache(res);
         final s = res['settings'] ?? {};
         setState(() {
           dailyLimit = int.tryParse("${s['daily_limit'] ?? 2}") ?? 2;
@@ -117,7 +170,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen> {
     final v = double.tryParse(viewsCtrl.text) ?? 0;
     final l = double.tryParse(likesCtrl.text) ?? 0;
     final c = double.tryParse(commentsCtrl.text) ?? 0;
-    return (v * _rateFor(selectedPlatform)) + (l * bonusLikes) + (c * bonusComments);
+    return ((v / 1000) * _rateFor(selectedPlatform)) + (l * bonusLikes) + (c * bonusComments);
   }
 
   bool _platformAllowed(String name) {
@@ -451,7 +504,7 @@ class _AppPromotionScreenState extends State<AppPromotionScreen> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _payoutBox("Views Rate", "+৳${_fmt((double.tryParse(viewsCtrl.text) ?? 0) * _rateFor(selectedPlatform))}")),
+                  Expanded(child: _payoutBox("Views Rate", "+৳${_fmt(((double.tryParse(viewsCtrl.text) ?? 0) / 1000) * _rateFor(selectedPlatform))}")),
                   const SizedBox(width: 8),
                   Expanded(child: _payoutBox("Likes Bonus", "+৳${_fmt((double.tryParse(likesCtrl.text) ?? 0) * bonusLikes)}")),
                   const SizedBox(width: 8),
@@ -499,11 +552,11 @@ class _AppPromotionScreenState extends State<AppPromotionScreen> {
             children: [
               const Text("Rewards", style: TextStyle(color: Color(0xFFFFC107), fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
-              _ruleRow("YouTube Rate per View", "৳${_fmt(rateYoutube)}"),
-              _ruleRow("TikTok Rate per View", "৳${_fmt(rateTiktok)}"),
-              _ruleRow("Facebook Rate per View", "৳${_fmt(rateFacebook)}"),
-              _ruleRow("Instagram Rate per View", "৳${_fmt(rateInstagram)}"),
-              _ruleRow("Other Rate per View", "৳${_fmt(rateOther)}"),
+              _ruleRow("YouTube Rate per 1000 Views", "৳${_fmt(rateYoutube)}"),
+              _ruleRow("TikTok Rate per 1000 Views", "৳${_fmt(rateTiktok)}"),
+              _ruleRow("Facebook Rate per 1000 Views", "৳${_fmt(rateFacebook)}"),
+              _ruleRow("Instagram Rate per 1000 Views", "৳${_fmt(rateInstagram)}"),
+              _ruleRow("Other Rate per 1000 Views", "৳${_fmt(rateOther)}"),
               _ruleRow("Bonus per Like", "৳${_fmt(bonusLikes)}"),
               _ruleRow("Bonus per Comment", "৳${_fmt(bonusComments)}"),
               _ruleRow("Minimum Views", "$minViews"),

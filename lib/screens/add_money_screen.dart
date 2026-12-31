@@ -455,24 +455,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                               ],
                             ),
                           ),
-                          GestureDetector(
-                            onTap: _copyNumber,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Text(
-                                "Copy number",
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _AnimatedCopyButton(onTap: _copyNumber),
                         ],
                       ),
                     ),
@@ -574,8 +557,8 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => selectedMethod = name),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
           height: 44,
           alignment: Alignment.center,
           decoration: BoxDecoration(
@@ -588,7 +571,7 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
                       blurRadius: 10,
                     ),
                   ]
-                : [],
+                : null,
           ),
           child: Text(
             name,

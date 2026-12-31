@@ -16,6 +16,7 @@ import '../core/api_client.dart';
 import '../core/user_message.dart';
 import 'welcome_notice.dart';
 import 'notifications_screen.dart';
+import 'matches_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -688,10 +689,25 @@ class _HomeScreenState extends State<HomeScreen>
         childAspectRatio: 0.9,
       ),
       itemCount: list.length,
-      itemBuilder: (_, i) => _AnimatedCategoryCard(
-        category: list[i],
-        imageProvider: _imageCache[(list[i]['image_url'] ?? '').toString()],
-      ),
+      itemBuilder: (_, i) {
+        final cat = list[i] as Map<String, dynamic>;
+        return _AnimatedCategoryCard(
+          category: cat,
+          imageProvider: _imageCache[(cat['image_url'] ?? '').toString()],
+          onTap: () {
+            final cid = int.tryParse('${cat['id'] ?? 0}') ?? 0;
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => MatchesListScreen(
+                  categoryId: cid,
+                  categoryTitle: '${cat['title'] ?? ''}',
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -820,7 +836,8 @@ class _SliderCardState extends State<_SliderCard>
 class _AnimatedCategoryCard extends StatefulWidget {
   final Map<String, dynamic> category;
   final ImageProvider? imageProvider;
-  const _AnimatedCategoryCard({required this.category, this.imageProvider});
+  final VoidCallback? onTap;
+  const _AnimatedCategoryCard({required this.category, this.imageProvider, this.onTap});
 
   @override
   State<_AnimatedCategoryCard> createState() => _AnimatedCategoryCardState();
@@ -861,7 +878,10 @@ class _AnimatedCategoryCardState extends State<_AnimatedCategoryCard>
 
     return GestureDetector(
       onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
+      onTapUp: (_) {
+        _onTapUp(_);
+        widget.onTap?.call();
+      },
       onTapCancel: _onTapCancel,
       child: ScaleTransition(
         scale: _scale,
@@ -1432,28 +1452,26 @@ class _MenuTileAnimated extends StatefulWidget {
 class _MenuTileAnimatedState extends State<_MenuTileAnimated>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
-  late Animation<Offset> _slide;
-  late Animation<double> _fade;
+  late Animation<double> _bounce;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 180),
     );
-    _slide = Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.15)).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
+    _bounce = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
     );
-    _fade = Tween<double>(begin: 1.0, end: 0.85).animate(_ctrl);
   }
 
-  void _onTapDown(_) => _ctrl.forward();
-  void _onTapUp(_) {
-    _ctrl.reverse();
+  void _onTap() {
+    _ctrl.forward(from: 0).then((_) {
+      _ctrl.reverse();
+    });
     widget.onTap();
   }
-  void _onTapCancel() => _ctrl.reverse();
 
   @override
   void dispose() {
@@ -1464,35 +1482,41 @@ class _MenuTileAnimatedState extends State<_MenuTileAnimated>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      child: FadeTransition(
-        opacity: _fade,
-        child: SlideTransition(
-          position: _slide,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: AppTheme.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.primary.withOpacity(0.35)),
+      onTap: _onTap,
+      child: AnimatedBuilder(
+        animation: _bounce,
+        builder: (_, child) {
+          final scale = 1.0 - (_bounce.value * 0.06);
+          final translateY = _bounce.value * 5;
+          return Transform.translate(
+            offset: Offset(0, translateY),
+            child: Transform.scale(
+              scale: scale,
+              child: child,
             ),
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
-                ),
-                child: Icon(widget.icon, color: AppTheme.primary, size: 20),
+          );
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: AppTheme.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.primary.withOpacity(0.35)),
+          ),
+          child: ListTile(
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
               ),
-              title: Text(widget.title,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
-              trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-              onTap: widget.onTap,
+              child: Icon(widget.icon, color: AppTheme.primary, size: 20),
             ),
+            title: Text(widget.title,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+            trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+            onTap: widget.onTap,
           ),
         ),
       ),
@@ -1548,15 +1572,33 @@ class _BanDialog extends StatefulWidget {
   State<_BanDialog> createState() => _BanDialogState();
 }
 
-class _BanDialogState extends State<_BanDialog> {
+class _BanDialogState extends State<_BanDialog>
+    with TickerProviderStateMixin {
   Timer? _timer;
   Duration _remaining = Duration.zero;
+
+  late AnimationController _pulseCtrl;
+  late AnimationController _fadeCtrl;
 
   @override
   void initState() {
     super.initState();
+
+    // Pulse animation for icon glow
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+
+    // Fade-in animation
+    _fadeCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    )..forward();
+
+    // Start countdown if temporary ban
     if (widget.banUntil != null && widget.banUntil!.isNotEmpty) {
-      final until = DateTime.tryParse(widget.banUntil!);
+      final until = DateTime.tryParse(widget.banUntil!)?.toLocal();
       if (until != null) {
         final diff = until.difference(DateTime.now());
         if (!diff.isNegative) {
@@ -1580,6 +1622,8 @@ class _BanDialogState extends State<_BanDialog> {
   @override
   void dispose() {
     _timer?.cancel();
+    _pulseCtrl.dispose();
+    _fadeCtrl.dispose();
     super.dispose();
   }
 
@@ -1597,72 +1641,222 @@ class _BanDialogState extends State<_BanDialog> {
   @override
   Widget build(BuildContext context) {
     final isTemp = widget.banUntil != null && widget.banUntil!.isNotEmpty;
-    return Dialog(
-      backgroundColor: AppTheme.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: Colors.redAccent.withOpacity(0.5)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
+
+    return FadeTransition(
+      opacity: _fadeCtrl,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0D1226), Color(0xFF060912)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(
+              color: AppTheme.primary.withOpacity(0.5),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withOpacity(0.35),
+                blurRadius: 30,
+                spreadRadius: 2,
+              ),
+              BoxShadow(
                 color: Colors.redAccent.withOpacity(0.15),
-                shape: BoxShape.circle,
+                blurRadius: 20,
+                spreadRadius: 1,
               ),
-              child: const Icon(Icons.block, color: Colors.redAccent, size: 42),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isTemp ? "Account Temporarily Banned" : "Account Banned",
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            if (widget.reason.isNotEmpty) ...[
-              const Text("Reason:", style: TextStyle(color: Colors.white54, fontSize: 12)),
-              const SizedBox(height: 4),
-              Text(
-                widget.reason,
-                style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 14),
             ],
-            if (isTemp) ...[
-              const Text("Time Remaining:", style: TextStyle(color: Colors.white54, fontSize: 12)),
-              const SizedBox(height: 4),
-              Text(
-                _fmtDuration(_remaining),
-                style: const TextStyle(color: Colors.redAccent, fontSize: 18, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-            ],
-            const Text(
-              "You cannot access the app right now.",
-              style: TextStyle(color: Colors.white60, fontSize: 13),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.redAccent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Animated ban icon with glow
+                AnimatedBuilder(
+                  animation: _pulseCtrl,
+                  builder: (_, __) {
+                    final glow = 0.3 + (_pulseCtrl.value * 0.5);
+                    final scale = 1.0 + (_pulseCtrl.value * 0.06);
+                    return Transform.scale(
+                      scale: scale,
+                      child: Container(
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              Colors.redAccent.withOpacity(glow * 0.5),
+                              Colors.redAccent.withOpacity(0.08),
+                            ],
+                          ),
+                          border: Border.all(
+                            color: Colors.redAccent.withOpacity(glow),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.redAccent.withOpacity(glow * 0.6),
+                              blurRadius: 24,
+                              spreadRadius: 3,
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.block,
+                          color: Colors.redAccent,
+                          size: 46,
+                        ),
+                      ),
+                    );
+                  },
                 ),
-                onPressed: widget.onExit,
-                child: const Text("OK", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              ),
+                const SizedBox(height: 20),
+
+                // Title
+                Text(
+                  isTemp ? "Account Temporarily Banned" : "Account Banned",
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 0.3,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+
+                // Reason box
+                if (widget.reason.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0A0F1F),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Column(
+                      children: [
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.info_outline, color: Colors.white54, size: 14),
+                            SizedBox(width: 6),
+                            Text(
+                              "Reason",
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.reason,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 16),
+
+                // Countdown box (temporary ban)
+                if (isTemp)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.primary.withOpacity(0.4)),
+                    ),
+                    child: Column(
+                      children: [
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.timer, color: Colors.white54, size: 14),
+                            SizedBox(width: 6),
+                            Text(
+                              "Time Remaining",
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _fmtDuration(_remaining),
+                          style: const TextStyle(
+                            color: AppTheme.primary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 14),
+
+                // Info text
+                const Text(
+                  "You cannot access the app right now.\nPlease contact support if you think this is a mistake.",
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 22),
+
+                // OK button
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 6,
+                      shadowColor: AppTheme.primary.withOpacity(0.6),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: widget.onExit,
+                    icon: const Icon(Icons.exit_to_app, size: 20),
+                    label: const Text(
+                      "OK",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

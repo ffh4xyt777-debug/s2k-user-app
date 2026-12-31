@@ -319,27 +319,26 @@ class _AnimatedButton extends StatefulWidget {
 class _AnimatedButtonState extends State<_AnimatedButton>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
-  late Animation<double> _scale;
+  late Animation<double> _bounce;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 110),
-      lowerBound: 0.94,
-      upperBound: 1.0,
-      value: 1.0,
+      duration: const Duration(milliseconds: 180),
     );
-    _scale = _ctrl;
+    _bounce = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
+    );
   }
 
-  void _onTapDown(_) => _ctrl.reverse();
-  void _onTapUp(_) {
-    _ctrl.forward();
+  void _onTap() {
+    _ctrl.forward(from: 0).then((_) {
+      _ctrl.reverse();
+    });
     widget.onTap();
   }
-  void _onTapCancel() => _ctrl.forward();
 
   @override
   void dispose() {
@@ -350,11 +349,20 @@ class _AnimatedButtonState extends State<_AnimatedButton>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      child: ScaleTransition(
-        scale: _scale,
+      onTap: _onTap,
+      child: AnimatedBuilder(
+        animation: _bounce,
+        builder: (_, child) {
+          final scale = 1.0 - (_bounce.value * 0.12);
+          final translateY = _bounce.value * 6;
+          return Transform.translate(
+            offset: Offset(0, translateY),
+            child: Transform.scale(
+              scale: scale,
+              child: child,
+            ),
+          );
+        },
         child: Container(
           height: 110,
           decoration: BoxDecoration(
@@ -402,28 +410,26 @@ class _AnimatedMenuCard extends StatefulWidget {
 class _AnimatedMenuCardState extends State<_AnimatedMenuCard>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
-  late Animation<Offset> _slide;
-  late Animation<double> _fade;
+  late Animation<double> _bounce;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 180),
     );
-    _slide = Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.15)).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
+    _bounce = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
     );
-    _fade = Tween<double>(begin: 1.0, end: 0.85).animate(_ctrl);
   }
 
-  void _onTapDown(_) => _ctrl.forward();
-  void _onTapUp(_) {
-    _ctrl.reverse();
+  void _onTap() {
+    _ctrl.forward(from: 0).then((_) {
+      _ctrl.reverse();
+    });
     widget.onTap();
   }
-  void _onTapCancel() => _ctrl.reverse();
 
   @override
   void dispose() {
@@ -434,37 +440,43 @@ class _AnimatedMenuCardState extends State<_AnimatedMenuCard>
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
-      child: FadeTransition(
-        opacity: _fade,
-        child: SlideTransition(
-          position: _slide,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(
-              color: AppTheme.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white10),
+      onTap: _onTap,
+      child: AnimatedBuilder(
+        animation: _bounce,
+        builder: (_, child) {
+          final scale = 1.0 - (_bounce.value * 0.06);
+          final translateY = _bounce.value * 4;
+          return Transform.translate(
+            offset: Offset(0, translateY),
+            child: Transform.scale(
+              scale: scale,
+              child: child,
             ),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(widget.icon, color: AppTheme.primary, size: 22),
+          );
+        },
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: AppTheme.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white10),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            leading: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(10),
               ),
-              title: Text(widget.title,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
-              subtitle: Text(widget.subtitle,
-                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
-              trailing: const Icon(Icons.chevron_right, color: Colors.white54),
-              onTap: widget.onTap,
+              child: Icon(widget.icon, color: AppTheme.primary, size: 22),
             ),
+            title: Text(widget.title,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
+            subtitle: Text(widget.subtitle,
+                style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            trailing: const Icon(Icons.chevron_right, color: Colors.white54),
+            onTap: widget.onTap,
           ),
         ),
       ),
