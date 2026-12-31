@@ -281,7 +281,13 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                                   await Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => MatchJoinFlowScreen(matchId: m.id),
+                                      builder: (_) => MatchJoinFlowScreen(
+                                  matchId: m.id,
+                                  totalSlotsHint: m.totalSlots,
+                                  groupSizeHint: _groupSizeFor(m.matchType),
+                                  entryFeeHint: m.entryFee,
+                                  matchTypeHint: m.matchType,
+                                ),
                                     ),
                                   );
                                   _load();

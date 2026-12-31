@@ -5,7 +5,18 @@ import '../core/user_message.dart';
 
 class MatchJoinFlowScreen extends StatefulWidget {
   final int matchId;
-  const MatchJoinFlowScreen({super.key, required this.matchId});
+  final int? totalSlotsHint;
+  final int? groupSizeHint;
+  final double? entryFeeHint;
+  final String? matchTypeHint;
+  const MatchJoinFlowScreen({
+    super.key,
+    required this.matchId,
+    this.totalSlotsHint,
+    this.groupSizeHint,
+    this.entryFeeHint,
+    this.matchTypeHint,
+  });
 
   @override
   State<MatchJoinFlowScreen> createState() => _MatchJoinFlowScreenState();
@@ -39,6 +50,19 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.totalSlotsHint != null && widget.totalSlotsHint! > 0) {
+      totalSlots = widget.totalSlotsHint!;
+      loading = false;
+    }
+    if (widget.groupSizeHint != null && widget.groupSizeHint! > 0) {
+      groupSize = widget.groupSizeHint!;
+    }
+    if (widget.entryFeeHint != null && widget.entryFeeHint! > 0) {
+      entryFee = widget.entryFeeHint!;
+    }
+    if (widget.matchTypeHint != null && widget.matchTypeHint!.isNotEmpty) {
+      matchType = widget.matchTypeHint!;
+    }
     _load();
   }
 
@@ -51,9 +75,14 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
   }
 
   int _asInt(dynamic v, {int fallback = 0}) {
+    // ignore: avoid_print
+    print("_ASINT_INPUT: value=$v type=${v.runtimeType}");
     if (v is int) return v;
     if (v is num) return v.toInt();
-    return int.tryParse('$v') ?? double.tryParse('$v')?.toInt() ?? fallback;
+    final parsed = int.tryParse('$v') ?? double.tryParse('$v')?.toInt() ?? fallback;
+    // ignore: avoid_print
+    print("_ASINT_PARSED: $parsed");
+    return parsed;
   }
 
   double _asDouble(dynamic v, {double fallback = 0}) {
