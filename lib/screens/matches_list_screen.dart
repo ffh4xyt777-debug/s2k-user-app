@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../core/api_client.dart';
 import '../core/theme.dart';
+import '../core/user_message.dart';
 import '../models/match_model.dart';
 import 'match_join_flow_screen.dart';
 import 'match_details_screen.dart';

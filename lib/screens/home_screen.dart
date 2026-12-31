@@ -52,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen>
   int _navIndex = 2;
   int _currentTab = 0;
   final GlobalKey<_ProfileViewState> _profileKey = GlobalKey<_ProfileViewState>();
+  final GlobalKey<_MyMatchesViewState> _myMatchesKey = GlobalKey<_MyMatchesViewState>();
   int _currentSlide = 0;
   final PageController _pageCtrl = PageController();
   final Map<String, ImageProvider> _imageCache = {};
@@ -1966,6 +1967,10 @@ class _FloatingSupportButton extends StatefulWidget {
 // ─────────────────────────────────────────────
 // My Matches View
 // ─────────────────────────────────────────────
+
+
+}
+
 class _MyMatchesView extends StatefulWidget {
   const _MyMatchesView({super.key});
 
@@ -2020,7 +2025,7 @@ class _MyMatchesViewState extends State<_MyMatchesView> {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Center(child: CircularProgressIndicator(color: AppTheme.primary));
+      return Center(child: CircularProgressIndicator(color: AppTheme.primary));
     }
     if (matches.isEmpty) {
       return const Center(
@@ -2219,6 +2224,4 @@ class _MyMatchesViewState extends State<_MyMatchesView> {
       ),
     );
   }
-}
-
 }
