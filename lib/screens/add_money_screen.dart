@@ -616,3 +616,64 @@ class _AddMoneyScreenState extends State<AddMoneyScreen> {
     );
   }
 }
+
+class _AnimatedCopyButton extends StatefulWidget {
+  final VoidCallback onTap;
+  const _AnimatedCopyButton({required this.onTap});
+
+  @override
+  State<_AnimatedCopyButton> createState() => _AnimatedCopyButtonState();
+}
+
+class _AnimatedCopyButtonState extends State<_AnimatedCopyButton>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _ctrl;
+  late Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 120),
+      lowerBound: 0.9,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+    _scale = _ctrl;
+  }
+
+  void _down(_) => _ctrl.reverse();
+  void _up(_) {
+    _ctrl.forward();
+    widget.onTap();
+  }
+  void _cancel() => _ctrl.forward();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: _down,
+      onTapUp: _up,
+      onTapCancel: _cancel,
+      child: ScaleTransition(
+        scale: _scale,
+        child: Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppTheme.primary.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
+          ),
+          child: Icon(Icons.copy, size: 16, color: AppTheme.primary),
+        ),
+      ),
+    );
+  }
+}

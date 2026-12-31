@@ -58,10 +58,10 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
         content: TextField(
           controller: ignCtrl,
           style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: "Enter Free Fire IGN",
-            labelStyle: TextStyle(color: Colors.white54),
-            enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+            labelStyle: const TextStyle(color: Colors.white54),
+            enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
             focusedBorder: OutlineInputBorder(borderSide: BorderSide(color: AppTheme.primary)),
           ),
         ),

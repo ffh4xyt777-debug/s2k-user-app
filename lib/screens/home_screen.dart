@@ -1803,7 +1803,7 @@ class _BanDialogState extends State<_BanDialog>
                         const SizedBox(height: 8),
                         Text(
                           _fmtDuration(_remaining),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppTheme.primary,
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
