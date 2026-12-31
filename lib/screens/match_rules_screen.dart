@@ -12,7 +12,7 @@ class MatchRulesScreen extends StatefulWidget {
 }
 
 class _MatchRulesScreenState extends State<MatchRulesScreen> {
-  static const String _cacheKey = "cached_match_rules_v1";
+  static const String _cacheKey = "cached_match_rules_v2";
 
   List<dynamic> categories = [];
   bool loading = true;
@@ -26,7 +26,6 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
   }
 
   Future<void> _init() async {
-    // 1) Load cached rules instantly (no spinner if cache exists)
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_cacheKey);
@@ -41,7 +40,6 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
       }
     } catch (_) {}
 
-    // 2) Refresh from server in background
     await _refreshFromServer(silent: _fromCache);
   }
 
@@ -63,7 +61,6 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
         if (flat.isNotEmpty) {
           categories = flat;
           if (selectedIndex >= categories.length) selectedIndex = 0;
-          // Save to cache
           try {
             final prefs = await SharedPreferences.getInstance();
             await prefs.setString(_cacheKey, jsonEncode(categories));
@@ -91,22 +88,21 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
         title: const Text(
           "MATCH RULES",
           style: TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.0),
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.0,
+          ),
         ),
         iconTheme: const IconThemeData(color: Colors.white),
-        actions: [
-          IconButton(
-            onPressed: _manualRefresh,
-            icon: const Icon(Icons.refresh, color: Colors.white70),
-          ),
-        ],
       ),
       body: categories.isEmpty && loading
           ? Center(child: CircularProgressIndicator(color: AppTheme.primary))
           : categories.isEmpty
               ? const Center(
-                  child: Text("No rules available",
-                      style: TextStyle(color: Colors.white54)),
+                  child: Text(
+                    "No rules available",
+                    style: TextStyle(color: Colors.white54),
+                  ),
                 )
               : Column(
                   children: [
@@ -124,16 +120,13 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
                             onTap: () => setState(() => selectedIndex = i),
                             child: Container(
                               alignment: Alignment.center,
-                              margin: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 8),
+                              margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 border: Border(
                                   bottom: BorderSide(
-                                    color: selected
-                                        ? AppTheme.primary
-                                        : Colors.transparent,
+                                    color: selected ? AppTheme.primary : Colors.transparent,
                                     width: 2.5,
                                   ),
                                 ),
@@ -141,9 +134,7 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
                               child: Text(
                                 title,
                                 style: TextStyle(
-                                  color: selected
-                                      ? AppTheme.primary
-                                      : Colors.white60,
+                                  color: selected ? AppTheme.primary : Colors.white60,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 13,
                                 ),
@@ -163,19 +154,25 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
   Widget _buildRulesBody() {
     if (categories.isEmpty) {
       return const Center(
-        child: Text("No rules available",
-            style: TextStyle(color: Colors.white54)),
+        child: Text(
+          "No rules available",
+          style: TextStyle(color: Colors.white54),
+        ),
       );
     }
 
     final c = categories[selectedIndex];
-    final title = "${c['title'] ?? ''}";
+    final categoryTitle = "${c['title'] ?? ''}";
+    final customTitle = "${c['rules_title'] ?? ''}".trim();
+    final headerTitle = customTitle.isNotEmpty ? customTitle : categoryTitle;
     final rules = "${c['rules'] ?? ''}".trim();
 
     if (rules.isEmpty) {
       return const Center(
-        child: Text("No rules available",
-            style: TextStyle(color: Colors.white54)),
+        child: Text(
+          "No rules available",
+          style: TextStyle(color: Colors.white54),
+        ),
       );
     }
 
@@ -200,15 +197,15 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
               Center(
                 child: Column(
                   children: [
-                    const Text("⚠️", style: TextStyle(fontSize: 26)),
+                    const Text("⚠️", style: TextStyle(fontSize: 22)),
                     const SizedBox(height: 4),
                     Text(
-                      '"CMFF CLUB" $title',
+                      headerTitle,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: AppTheme.primary,
                         fontWeight: FontWeight.bold,
-                        fontSize: 20,
+                        fontSize: 16,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -218,11 +215,11 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
                       style: TextStyle(
                         color: AppTheme.primary,
                         fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                        fontSize: 15,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text("⚠️", style: TextStyle(fontSize: 26)),
+                    const Text("⚠️", style: TextStyle(fontSize: 22)),
                   ],
                 ),
               ),
@@ -230,7 +227,10 @@ class _MatchRulesScreenState extends State<MatchRulesScreen> {
               Text(
                 rules,
                 style: const TextStyle(
-                    color: Colors.white70, fontSize: 14, height: 1.6),
+                  color: Colors.white70,
+                  fontSize: 14,
+                  height: 1.6,
+                ),
               ),
             ],
           ),

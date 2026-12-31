@@ -6,6 +6,7 @@ import '../core/user_message.dart';
 class MatchJoinFlowScreen extends StatefulWidget {
   final int matchId;
   const MatchJoinFlowScreen({super.key, required this.matchId});
+
   @override
   State<MatchJoinFlowScreen> createState() => _MatchJoinFlowScreenState();
 }
@@ -13,6 +14,7 @@ class MatchJoinFlowScreen extends StatefulWidget {
 class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
   int step = 1;
   bool loading = true;
+
   Map<String, dynamic>? match;
   Map<String, dynamic>? category;
 
@@ -29,6 +31,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
 
   double balance = 0;
   double winningBalance = 0;
+
   bool agree = false;
   bool checking = false;
   String balanceError = '';
@@ -47,8 +50,20 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
     super.dispose();
   }
 
+  int _asInt(dynamic v, {int fallback = 0}) {
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse('$v') ?? double.tryParse('$v')?.toInt() ?? fallback;
+  }
+
+  double _asDouble(dynamic v, {double fallback = 0}) {
+    if (v is num) return v.toDouble();
+    return double.tryParse('$v') ?? fallback;
+  }
+
   Future<void> _load() async {
     setState(() => loading = true);
+
     try {
       final res = await ApiClient.get("match_details.php?match_id=${widget.matchId}");
       final info = await ApiClient.get("info.php");
@@ -58,28 +73,29 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         category = Map<String, dynamic>.from(res['category'] ?? {});
 
         bookedSlots = (res['booked_slots'] ?? [])
-            .map<int>((e) => int.tryParse('$e') ?? 0)
+            .map<int>((e) => _asInt(e))
             .where((e) => e > 0)
             .toList();
 
-        groupSize = int.tryParse('${res['group_size']}') ?? 1;
+        groupSize = _asInt(res['group_size'], fallback: 1);
         if (groupSize < 1) groupSize = 1;
 
-        totalSlots = int.tryParse('${match!['total_slots']}') ?? 0;
+        totalSlots = _asInt(match!['total_slots']);
         matchType = '${match!['match_type'] ?? 'Solo'}';
-        autoSlot = int.tryParse('${match!['auto_slot']}') ?? 0;
-        entryFee = double.tryParse('${match!['entry_fee']}') ?? 0;
+        autoSlot = _asInt(match!['auto_slot']);
+        entryFee = _asDouble(match!['entry_fee']);
       }
 
       if (info['status'] == 'success' && info['user'] != null) {
-        balance = double.tryParse('${info['user']['balance'] ?? 0}') ?? 0;
-        winningBalance = double.tryParse('${info['user']['winning_balance'] ?? 0}') ?? 0;
+        balance = _asDouble(info['user']['balance']);
+        winningBalance = _asDouble(info['user']['winning_balance']);
       }
 
       // Auto slot: skip step 1 and assign first fully available group
       if (autoSlot == 1 && totalSlots > 0 && groupSize >= 1) {
         final taken = bookedSlots.toSet();
         bool assigned = false;
+
         for (int start = 1; start <= totalSlots; start += groupSize) {
           final grp = <int>[];
           for (int j = 0; j < groupSize; j++) {
@@ -96,6 +112,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             break;
           }
         }
+
         if (assigned) step = 2;
       }
     } catch (_) {}
@@ -113,6 +130,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
 
     setState(() {
       balanceError = '';
+
       if (selectedGroup != null && selectedGroup != groupIdx) {
         selectedGroup = null;
         selectedSlots.clear();
@@ -121,6 +139,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         }
         ignCtrls.clear();
       }
+
       selectedGroup = groupIdx;
 
       if (selectedSlots.contains(slot)) {
@@ -129,14 +148,20 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         if (selectedSlots.length < groupSize) {
           selectedSlots.add(slot);
         } else {
-          UserMessage.show(context, "Maximum $groupSize slot(s) for this match", type: 'error');
+          UserMessage.show(
+            context,
+            "Maximum $groupSize slot(s) for this match",
+            type: 'error',
+          );
         }
       }
+
       selectedSlots.sort();
 
       for (final s in selectedSlots) {
         ignCtrls.putIfAbsent(s, () => TextEditingController());
       }
+
       final keep = selectedSlots.toSet();
       final toRemove = ignCtrls.keys.where((k) => !keep.contains(k)).toList();
       for (final k in toRemove) {
@@ -150,6 +175,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       UserMessage.show(context, "Please select at least one slot", type: 'error');
       return;
     }
+
     setState(() {
       step = 2;
       balanceError = '';
@@ -158,13 +184,17 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
 
   Future<void> _checkBalanceNext() async {
     for (final s in selectedSlots) {
-      final v = (ignCtrls[s]?.text.trim() ?? '');
+      final v = ignCtrls[s]?.text.trim() ?? '';
       if (v.isEmpty) {
         UserMessage.show(context, "Enter player name for Slot $s", type: 'error');
         return;
       }
       if (v.length > 20) {
-        UserMessage.show(context, "Player name max 20 characters (Slot $s)", type: 'error');
+        UserMessage.show(
+          context,
+          "Player name max 20 characters (Slot $s)",
+          type: 'error',
+        );
         return;
       }
     }
@@ -216,6 +246,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
     }
 
     setState(() => checking = true);
+
     try {
       final slotsPayload = selectedSlots
           .map((s) => {"slot": s, "ign": ignCtrls[s]!.text.trim()})
@@ -277,7 +308,11 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white24),
                             ),
-                            child: const Icon(Icons.arrow_back, color: Colors.white, size: 20),
+                            child: const Icon(
+                              Icons.arrow_back,
+                              color: Colors.white,
+                              size: 20,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 16),
@@ -303,6 +338,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       children: List.generate(3, (i) {
         final idx = i + 1;
         final active = step >= idx;
+
         return Expanded(
           child: Row(
             children: [
@@ -348,142 +384,160 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              const SizedBox(height: 10),
-              const Text(
-                "Select Your Slot",
-                style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold),
-              ),
-              Text(
-                "DBG: total=$totalSlots raw=${match?['total_slots']} keys=${match?.keys.join(',') ?? 'null'}",
-                style: const TextStyle(color: Colors.amber, fontSize: 11),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                groupSize == 1
-                    ? "Pick a slot to secure your position"
-                    : "Pick 1 to $groupSize slots from the same group",
-                style: const TextStyle(color: Colors.white54, fontSize: 13),
-              ),
-              const SizedBox(height: 20),
-              if (groupSize == 1)
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 5,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                    childAspectRatio: 1,
+          child: totalSlots <= 0
+              ? const Center(
+                  child: Text(
+                    "No slots available for this match",
+                    style: TextStyle(color: Colors.white54),
                   ),
-                  itemCount: totalSlots,
-                  itemBuilder: (_, i) {
-                    final s = i + 1;
-                    final taken = bookedSlots.contains(s);
-                    final selected = selectedSlots.contains(s);
-                    return GestureDetector(
-                      onTap: () => _pickSlot(s, i),
-                      child: Container(
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: taken
-                              ? const Color(0xFF3A1212)
-                              : selected
-                                  ? AppTheme.primary
-                                  : const Color(0xFF0E0E0E),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: taken
-                                ? Colors.redAccent.withOpacity(0.6)
-                                : selected
-                                    ? AppTheme.primary
-                                    : Colors.white12,
-                          ),
-                        ),
-                        child: Text(
-                          "$s",
-                          style: TextStyle(
-                            color: taken ? Colors.redAccent : Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
                 )
-              else
-                ...groups.entries.map((e) {
-                  final gIdx = e.key;
-                  final slots = e.value;
-                  final groupSelected = selectedGroup == gIdx;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF141414),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: groupSelected
-                            ? AppTheme.primary.withOpacity(0.6)
-                            : Colors.white10,
+              : ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    const SizedBox(height: 10),
+                    const Text(
+                      "Select Your Slot",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    child: Column(
-                      children: [
-                        Text(
-                          "${gIdx + 1}",
-                          style: const TextStyle(color: Colors.white38, fontSize: 12),
+                    const SizedBox(height: 6),
+                    Text(
+                      groupSize == 1
+                          ? "Pick a slot to secure your position"
+                          : "Pick 1 to $groupSize slots from the same group",
+                      style: const TextStyle(color: Colors.white54, fontSize: 13),
+                    ),
+                    const SizedBox(height: 20),
+                    if (groupSize == 1)
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 5,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 1,
                         ),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: slots.map((s) {
-                            final taken = bookedSlots.contains(s);
-                            final selected = selectedSlots.contains(s);
-                            return Expanded(
-                              child: GestureDetector(
-                                onTap: () => _pickSlot(s, gIdx),
-                                child: Container(
-                                  height: 56,
-                                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: taken
-                                        ? const Color(0xFF3A1212)
-                                        : selected
-                                            ? AppTheme.primary
-                                            : Colors.black,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: taken
-                                          ? Colors.redAccent.withOpacity(0.6)
-                                          : selected
-                                              ? AppTheme.primary
-                                              : Colors.white12,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    "$s",
-                                    style: TextStyle(
-                                      color: taken ? Colors.redAccent : Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                        itemCount: totalSlots,
+                        itemBuilder: (_, i) {
+                          final s = i + 1;
+                          final taken = bookedSlots.contains(s);
+                          final selected = selectedSlots.contains(s);
+
+                          return GestureDetector(
+                            onTap: () => _pickSlot(s, i),
+                            child: Container(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: taken
+                                    ? const Color(0xFF3A1212)
+                                    : selected
+                                        ? AppTheme.primary
+                                        : const Color(0xFF0E0E0E),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: taken
+                                      ? Colors.redAccent.withOpacity(0.6)
+                                      : selected
+                                          ? AppTheme.primary
+                                          : Colors.white12,
                                 ),
                               ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                  );
-                }),
-              const SizedBox(height: 10),
-            ],
-          ),
+                              child: Text(
+                                "$s",
+                                style: TextStyle(
+                                  color: taken ? Colors.redAccent : Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    else
+                      ...groups.entries.map((e) {
+                        final gIdx = e.key;
+                        final slots = e.value;
+                        final groupSelected = selectedGroup == gIdx;
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF141414),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: groupSelected
+                                  ? AppTheme.primary.withOpacity(0.6)
+                                  : Colors.white10,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                "${gIdx + 1}",
+                                style: const TextStyle(
+                                  color: Colors.white38,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: slots.map((s) {
+                                  final taken = bookedSlots.contains(s);
+                                  final selected = selectedSlots.contains(s);
+
+                                  return Expanded(
+                                    child: GestureDetector(
+                                      onTap: () => _pickSlot(s, gIdx),
+                                      child: Container(
+                                        height: 56,
+                                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: taken
+                                              ? const Color(0xFF3A1212)
+                                              : selected
+                                                  ? AppTheme.primary
+                                                  : Colors.black,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(
+                                            color: taken
+                                                ? Colors.redAccent.withOpacity(0.6)
+                                                : selected
+                                                    ? AppTheme.primary
+                                                    : Colors.white12,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          "$s",
+                                          style: TextStyle(
+                                            color: taken
+                                                ? Colors.redAccent
+                                                : Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    const SizedBox(height: 10),
+                  ],
+                ),
         ),
-        _nextButton("Next", (selectedSlots.isEmpty || checking) ? null : _goToNames),
+        _nextButton(
+          "Next",
+          (selectedSlots.isEmpty || checking || totalSlots <= 0) ? null : _goToNames,
+        ),
       ],
     );
   }
@@ -498,7 +552,11 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
               const SizedBox(height: 10),
               const Text(
                 "Enter Player Names",
-                style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 6),
               const Text(
@@ -511,7 +569,10 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text("Slot $s", style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                        Text(
+                          "Slot $s",
+                          style: const TextStyle(color: Colors.white54, fontSize: 12),
+                        ),
                         const SizedBox(height: 6),
                         TextField(
                           controller: ignCtrls[s],
@@ -519,7 +580,9 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                           enabled: !checking,
                           style: const TextStyle(color: Colors.white),
                           onChanged: (_) {
-                            if (balanceError.isNotEmpty) setState(() => balanceError = '');
+                            if (balanceError.isNotEmpty) {
+                              setState(() => balanceError = '');
+                            }
                           },
                           decoration: InputDecoration(
                             hintText: "Enter Player name for Slot $s",
@@ -555,14 +618,21 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                         color: Color(0xFF0B1A3A),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.account_balance_wallet, color: AppTheme.primary, size: 20),
+                      child: Icon(
+                        Icons.account_balance_wallet,
+                        color: AppTheme.primary,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text("Your Balance", style: TextStyle(color: Colors.white54, fontSize: 12)),
+                          const Text(
+                            "Your Balance",
+                            style: TextStyle(color: Colors.white54, fontSize: 12),
+                          ),
                           Text(
                             "${totalBalance.toStringAsFixed(0)} TK",
                             style: const TextStyle(
@@ -597,7 +667,10 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                       Expanded(
                         child: Text(
                           balanceError,
-                          style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                            color: Colors.redAccent,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -608,13 +681,17 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             ],
           ),
         ),
-        _nextButton(checking ? "Checking..." : "Next", checking ? null : _checkBalanceNext),
+        _nextButton(
+          checking ? "Checking..." : "Next",
+          checking ? null : _checkBalanceNext,
+        ),
       ],
     );
   }
 
   Widget _rulesStep() {
     final rules = (category?['rules'] ?? '').toString();
+
     return Column(
       children: [
         Expanded(
@@ -624,7 +701,11 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
               const SizedBox(height: 10),
               Text(
                 "${category?['title'] ?? 'Match'} Rules",
-                style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 14),
               Container(
@@ -637,7 +718,11 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                   rules.isEmpty
                       ? "1. No cheating or hacking.\n2. Join room on time.\n3. Follow admin instructions."
                       : rules,
-                  style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.6),
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                    height: 1.6,
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -693,10 +778,15 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             backgroundColor: AppTheme.primary,
             disabledBackgroundColor: AppTheme.primary.withOpacity(0.35),
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
           onPressed: onTap,
-          child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          ),
         ),
       ),
     );
