@@ -42,10 +42,13 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
     _tabController = TabController(length: 4, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
-        _loadTab(_tabKeys[_tabController.index]);
+        final key = _tabKeys[_tabController.index];
+        _loaded[key] = false;
+        _loadTab(key);
       }
     });
     _restoreTxCache();
+    _loaded['deposit'] = false;
     _loadTab('deposit');
   }
 
@@ -59,7 +62,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
     try {
       final prefs = await SharedPreferences.getInstance();
       for (final key in _tabKeys) {
-        final jsonStr = prefs.getString('cache_tx_\$key');
+        final jsonStr = prefs.getString('cache_tx_$key');
         if (jsonStr != null) {
           _data[key] = jsonDecode(jsonStr);
           _loaded[key] = true;
@@ -72,7 +75,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
   Future<void> _saveTxCache(String key, List<dynamic> list) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('cache_tx_\$key', jsonEncode(list));
+      await prefs.setString('cache_tx_$key', jsonEncode(list));
     } catch (_) {}
   }
 
@@ -117,7 +120,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
   }
 
   Widget _tabView(String key) {
-    if (_loading[key] == true && !_loaded[key]!) {
+    if (_loading[key] == true) {
       return Center(child: CircularProgressIndicator(color: AppTheme.primary));
     }
 
@@ -160,12 +163,12 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
       statusColor = lost ? Colors.redAccent : Colors.greenAccent;
     } else if (isEntry) {
       amountColor = Colors.blueAccent;
-      prefix = "- ৳";
+      prefix = "৳";
       statusColor = Colors.greenAccent;
       if (statusText.isEmpty) statusText = 'JOINED';
     } else if (isWithdraw) {
       amountColor = Colors.blueAccent;
-      prefix = "- ৳";
+      prefix = "৳";
       statusColor = Colors.greenAccent;
     } else {
       // deposit
@@ -178,7 +181,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
     if (isEntry) {
       title = "Entry (${t['match_type'] ?? 'MATCH'})";
     } else if (isReward) {
-      title = statusText.contains('LOST') ? "Loss (${t['match_type'] ?? 'MATCH'})" : "Winnings (${t['match_type'] ?? 'MATCH'})";
+      title = statusText.contains('LOST') ? "LOSS (${t['match_type'] ?? 'MATCH'})" : "WIN (${t['match_type'] ?? 'MATCH'})";
     } else if (isWithdraw) {
       title = "Withdraw";
     } else {
@@ -220,7 +223,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
                     Text(title,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
                     const SizedBox(height: 2),
-                    Text(_formatDate(t['created_at'] ?? ''),
+                    Text(isEntry ? 'N/A' : _formatDate(t['created_at'] ?? ''),
                         style: const TextStyle(color: Colors.white54, fontSize: 11)),
                   ],
                 ),
@@ -254,7 +257,9 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
                 child: _infoCol("Payment Method", (t['method'] ?? 'N/A').toString().toUpperCase()),
               ),
               Expanded(
-                child: _infoCol("TX ID", (t['trx_id'] ?? t['tx_id'] ?? 'N/A').toString()),
+                child: isWithdraw
+                    ? _infoCol("Phone", (t['sender_number'] ?? 'N/A').toString())
+                    : _infoCol("TX ID", (t['trx_id'] ?? t['tx_id'] ?? 'N/A').toString()),
               ),
             ],
           ),

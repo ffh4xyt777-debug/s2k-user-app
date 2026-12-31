@@ -51,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen>
   bool noticeShown = false;
   int _navIndex = 2;
   int _currentTab = 0;
+  final GlobalKey<_ProfileViewState> _profileKey = GlobalKey<_ProfileViewState>();
   int _currentSlide = 0;
   final PageController _pageCtrl = PageController();
   final Map<String, ImageProvider> _imageCache = {};
@@ -385,7 +386,10 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     final s2kId = user?['s2k_id'] ?? ApiClient.s2kId ?? '#0';
     final username = user?['username'] ?? ApiClient.username ?? 'Player';
-    final balance = _formatBalance(user?['balance'] ?? 0);
+    final balance = _formatBalance(
+      (double.tryParse("${user?['balance'] ?? 0}") ?? 0) +
+      (double.tryParse("${user?['winning_balance'] ?? 0}") ?? 0),
+    );
 
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -590,7 +594,8 @@ class _HomeScreenState extends State<HomeScreen>
             ],
           ),
         ),
-            const _ProfileView(),
+            _ProfileView(key: _profileKey),
+            _MyMatchesView(key: _myMatchesKey),
           ],
         ),
       ),
@@ -627,11 +632,19 @@ class _HomeScreenState extends State<HomeScreen>
                       _navIndex = i;
                       _currentTab = 1;
                     });
+                    _profileKey.currentState?.reloadProfile();
+                  } else if (i == 3) {
+                    setState(() {
+                      _navIndex = i;
+                      _currentTab = 2;
+                    });
+                    _myMatchesKey.currentState?.reloadMyMatches();
                   } else if (i == 2) {
                     setState(() {
                       _navIndex = i;
                       _currentTab = 0;
                     });
+                    _refresh();
                   } else {
                     setState(() => _navIndex = i);
                   }
@@ -1041,6 +1054,10 @@ class _ProfileViewState extends State<_ProfileView>
     super.dispose();
   }
 
+  Future<void> reloadProfile() async {
+    await _loadProfileFast();
+  }
+
   Future<void> _loadProfileFast() async {
     try {
       final res = await ApiClient.get("profile_info.php");
@@ -1048,7 +1065,7 @@ class _ProfileViewState extends State<_ProfileView>
         setState(() {
           user = res['user'];
           totalMatches = res['total_matches'] ?? 0;
-          totalWon = double.tryParse("\${res['total_won'] ?? 0}") ?? 0;
+          totalWon = double.tryParse("${res['total_won'] ?? 0}") ?? 0;
         });
       }
     } catch (_) {}
@@ -1105,7 +1122,7 @@ class _ProfileViewState extends State<_ProfileView>
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
               const SizedBox(height: 8),
               Text(
-                "Your profile image change limit for this month is over.\nPlease wait \$daysLeft more day\${daysLeft > 1 ? 's' : ''} to update again.",
+                "Your profile image change limit for this month is over.\nPlease wait $daysLeft more day${daysLeft > 1 ? 's' : ''} to update again.",
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.5),
               ),
@@ -1945,4 +1962,263 @@ class _FloatingSupportButton extends StatefulWidget {
 
   @override
   State<_FloatingSupportButton> createState() => _FloatingSupportButtonState();
+
+// ─────────────────────────────────────────────
+// My Matches View
+// ─────────────────────────────────────────────
+class _MyMatchesView extends StatefulWidget {
+  const _MyMatchesView({super.key});
+
+  @override
+  State<_MyMatchesView> createState() => _MyMatchesViewState();
+}
+
+class _MyMatchesViewState extends State<_MyMatchesView> {
+  List<dynamic> matches = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    reloadMyMatches();
+  }
+
+  Future<void> reloadMyMatches() async {
+    if (mounted) setState(() => loading = true);
+    try {
+      final res = await ApiClient.get("my_matches.php");
+      if (res['status'] == 'success') {
+        matches = res['data'] ?? [];
+      }
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+
+  String _formatDate(String raw) {
+    try {
+      final dt = DateTime.parse(raw.replaceAll(' ', 'T'));
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return "${dt.day} ${months[dt.month - 1]} ${dt.year}";
+    } catch (_) {
+      return raw;
+    }
+  }
+
+  String _formatTime(String raw) {
+    try {
+      final dt = DateTime.parse(raw.replaceAll(' ', 'T'));
+      final h24 = dt.hour;
+      final ampm = h24 >= 12 ? 'PM' : 'AM';
+      final h12 = h24 % 12 == 0 ? 12 : h24 % 12;
+      final mm = dt.minute.toString().padLeft(2, '0');
+      return "$h12:$mm $ampm";
+    } catch (_) {
+      return '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Center(child: CircularProgressIndicator(color: AppTheme.primary));
+    }
+    if (matches.isEmpty) {
+      return const Center(
+        child: Text("No matches joined yet", style: TextStyle(color: Colors.white54)),
+      );
+    }
+    return RefreshIndicator(
+      color: AppTheme.primary,
+      backgroundColor: AppTheme.card,
+      onRefresh: reloadMyMatches,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(14),
+        itemCount: matches.length,
+        itemBuilder: (_, i) => _buildMatchCard(matches[i]),
+      ),
+    );
+  }
+
+  Widget _buildMatchCard(dynamic m) {
+    final title = "${m['title'] ?? ''}";
+    final categoryTitle = "${m['category_title'] ?? m['match_type'] ?? ''}";
+    final matchDate = "${m['match_date'] ?? ''}";
+    final joinedAt = "${m['joined_at'] ?? ''}";
+    final entryFee = double.tryParse("${m['entry_fee'] ?? 0}") ?? 0;
+    final prizeWon = double.tryParse("${m['prize_won'] ?? 0}") ?? 0;
+    final matchId = m['tournament_id'] ?? 0;
+    final roomId = "${m['room_id'] ?? ''}";
+    final roomPass = "${m['room_password'] ?? ''}";
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.primary.withOpacity(0.6), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15, height: 1.4),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.greenAccent.withOpacity(0.5)),
+                ),
+                child: Text(
+                  categoryTitle,
+                  style: const TextStyle(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("MATCH START TIME", style: TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.5)),
+                    const SizedBox(height: 4),
+                    Text(_formatDate(matchDate), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(_formatTime(matchDate), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text("JOINED", style: TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.5)),
+                    const SizedBox(height: 4),
+                    Text(_formatDate(joinedAt), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(_formatTime(joinedAt), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text("ENTRY FEE", style: TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.5)),
+                    const SizedBox(height: 4),
+                    Text("${entryFee.toStringAsFixed(0)} TK", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text("WON AMOUNT", style: TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.5)),
+                    const SizedBox(height: 4),
+                    Text("${prizeWon.toStringAsFixed(0)} TK", style: const TextStyle(color: Colors.lightBlueAccent, fontWeight: FontWeight.bold, fontSize: 14)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0A0E14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const Text("Match ID", style: TextStyle(color: Colors.white54, fontSize: 13)),
+                const Spacer(),
+                Text("#$matchId", style: const TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold, fontSize: 14)),
+              ],
+            ),
+          ),
+          if (roomId.isNotEmpty || roomPass.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0A0E14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.primary.withOpacity(0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text("ROOM INFORMATION", style: TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold, fontSize: 12, letterSpacing: 0.8)),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: _roomBox("Room ID", roomId)),
+                      const SizedBox(width: 10),
+                      Expanded(child: _roomBox("Password", roomPass)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _roomBox(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141C26),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                const SizedBox(height: 4),
+                Text(
+                  value.isEmpty ? "N/A" : value,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: value.isEmpty
+                ? null
+                : () {
+                    Clipboard.setData(ClipboardData(text: value));
+                    UserMessage.show(context, "$label copied", type: 'success');
+                  },
+            icon: const Icon(Icons.copy, color: Colors.blueAccent, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 }

@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../models/match_model.dart';
 import 'match_join_flow_screen.dart';
 import 'match_details_screen.dart';
+import 'match_slots_screen.dart';
 
 class MatchesListScreen extends StatefulWidget {
   final int categoryId;
@@ -341,6 +342,23 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
       );
       return;
     }
+    if (tab == "slots") {
+      // Open the slots/players list page directly (skip details page)
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MatchSlotsScreen(
+            matchId: m.id,
+            categoryTitle: m.categoryTitle,
+            matchType: m.matchType,
+            matchDate: m.matchDate,
+            entryFee: m.entryFee,
+            totalSlotsHint: m.totalSlots,
+          ),
+        ),
+      ).then((_) => _load());
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -415,49 +433,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
   }
 
   void _accessDenied(String msg) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF0A121C),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (_) => Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFF1565C0), borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.meeting_room, color: Colors.white),
-                ),
-                const SizedBox(width: 12),
-                const Text("Room Details", style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2A1414),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.lock, color: Colors.redAccent, size: 38),
-                  const SizedBox(height: 10),
-                  const Text("Access Denied", style: TextStyle(color: Colors.redAccent, fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    UserMessage.show(context, msg, type: 'error');
   }
 
   Widget _prizeBox(String label, double amount, Color color) {
