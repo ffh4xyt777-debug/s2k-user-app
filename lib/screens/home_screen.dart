@@ -1877,6 +1877,7 @@ class _BanDialogState extends State<_BanDialog>
       ),
     );
   }
+}
 
 // ─────────────────────────────────────────────
 // Floating Support Button with gentle bounce
@@ -1936,8 +1937,6 @@ class _FloatingSupportButtonState extends State<_FloatingSupportButton>
       ),
     );
   }
-}
-
 }
 
 class _FloatingSupportButton extends StatefulWidget {
