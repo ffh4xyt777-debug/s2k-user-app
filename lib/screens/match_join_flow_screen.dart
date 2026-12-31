@@ -356,6 +356,10 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                 "Select Your Slot",
                 style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.bold),
               ),
+              Text(
+                "DBG: total=$totalSlots group=$groupSize type=$matchType booked=${bookedSlots.length} loading=$loading",
+                style: const TextStyle(color: Colors.amber, fontSize: 11),
+              ),
               const SizedBox(height: 6),
               Text(
                 groupSize == 1

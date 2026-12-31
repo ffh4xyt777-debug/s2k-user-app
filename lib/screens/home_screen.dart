@@ -17,6 +17,7 @@ import '../core/user_message.dart';
 import 'welcome_notice.dart';
 import 'notifications_screen.dart';
 import 'matches_list_screen.dart';
+import 'match_rules_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1342,7 +1343,9 @@ class _ProfileViewState extends State<_ProfileView>
                 );
                   _loadProfileFast();
                 }),
-                _animatedMenuTile(Icons.menu_book, "All Rules", () {}),
+                _animatedMenuTile(Icons.menu_book, "All Rules", () {
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => const MatchRulesScreen()));
+                }),
                 _animatedMenuTile(Icons.casino, "Daily Spin", () {}),
                 _animatedMenuTile(Icons.bar_chart, "Leaderboard", () {}),
                 _animatedMenuTile(Icons.campaign, "App Promotion", () {
