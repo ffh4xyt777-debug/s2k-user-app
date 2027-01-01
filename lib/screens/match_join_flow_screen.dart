@@ -475,7 +475,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                   children: [
                     const SizedBox(height: 10),
                     Text(
-                      "DEBUG booked: $bookedSlots | groupSize: $groupSize",
+                      "DEBUG id:${widget.matchId} booked:$bookedSlots joined:${match?['joined_count'] ?? '?'} gs:$groupSize",
                       style: const TextStyle(color: Colors.yellow, fontSize: 12),
                     ),
                     const Text(
