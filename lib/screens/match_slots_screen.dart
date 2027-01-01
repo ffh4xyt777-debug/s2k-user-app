@@ -525,7 +525,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: groupSize == 2 ? 1.55 : 0.95,
+        childAspectRatio: groupSize == 2 ? 2.6 : 1.75,
       ),
       itemCount: groups.length,
       itemBuilder: (_, idx) {
@@ -546,6 +546,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
               Expanded(
                 child: groupSize == 2
                     ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: slots.map((s) => Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -554,6 +555,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
                         )).toList(),
                       )
                     : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Row(
@@ -591,67 +593,128 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
     final hasPlayer = p != null && "${p['ff_ign'] ?? ''}".trim().isNotEmpty;
     final name = hasPlayer ? "${p['ff_ign']}" : '-------';
     final isMe = mySlots.contains(s);
+    final compact = groupSize > 1;
+
+    final Color borderColor = isMe
+        ? AppTheme.primary
+        : hasPlayer
+            ? Colors.white24
+            : Colors.white12;
+
+    final Color badgeColor = isMe
+        ? AppTheme.primary
+        : hasPlayer
+            ? Colors.white24
+            : Colors.white10;
+
+    final Color numberColor = isMe ? Colors.white : (hasPlayer ? Colors.white70 : Colors.white38);
+    final Color nameColor = isMe ? Colors.white : (hasPlayer ? Colors.white60 : Colors.white38);
+
+    final double badgeSize = compact ? 22 : 28;
+    final double numberFont = compact ? 10 : 12;
+    final double nameFont = compact ? 11 : 13;
+    final double iconSize = compact ? 14 : 18;
+    final double editPad = compact ? 4 : 6;
+    final double editIcon = compact ? 10 : 13;
+    final double hPad = compact ? 6 : 10;
 
     return GestureDetector(
       onTap: isMe ? () => _editName(s, name) : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFF0E131B),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isMe
-                ? AppTheme.primary
-                : hasPlayer
-                    ? AppTheme.primary.withOpacity(0.55)
-                    : const Color(0xFF1E3A5F),
-            width: isMe ? 1.6 : 1.2,
-          ),
-          boxShadow: isMe
-              ? [BoxShadow(color: AppTheme.primary.withOpacity(0.25), blurRadius: 8, spreadRadius: 1)]
-              : null,
+      child: CustomPaint(
+        painter: _DashedBorderPainter(
+          color: isMe ? AppTheme.primary : Colors.transparent,
+          strokeWidth: isMe ? 1.5 : 0,
+          radius: 10,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 26, height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isMe
-                    ? AppTheme.primary
-                    : hasPlayer
-                        ? AppTheme.primary.withOpacity(0.35)
-                        : const Color(0xFF1A1F29),
-              ),
-              child: Text("$s", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: hasPlayer ? Colors.white : Colors.white38,
-                  fontWeight: hasPlayer ? FontWeight.bold : FontWeight.normal,
-                  fontStyle: hasPlayer ? FontStyle.normal : FontStyle.italic,
-                  fontSize: 13,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: hPad),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A1220),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: isMe ? Colors.transparent : borderColor, width: 1),
+            boxShadow: isMe
+                ? [BoxShadow(color: AppTheme.primary.withOpacity(0.3), blurRadius: 10, spreadRadius: 1)]
+                : null,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: badgeSize,
+                height: badgeSize,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: badgeColor),
+                child: Text(
+                  "$s",
+                  style: TextStyle(color: numberColor, fontWeight: FontWeight.bold, fontSize: numberFont),
                 ),
               ),
-            ),
-            if (isMe) ...[
-              Icon(Icons.check_circle, color: AppTheme.primary, size: 16),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.all(5),
-                decoration: BoxDecoration(color: AppTheme.primary, borderRadius: BorderRadius.circular(8)),
-                child: const Icon(Icons.edit, color: Colors.white, size: 12),
+              SizedBox(width: compact ? 5 : 10),
+              Expanded(
+                child: Text(
+                  name,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: nameColor,
+                    fontWeight: isMe ? FontWeight.bold : FontWeight.w500,
+                    fontSize: nameFont,
+                  ),
+                ),
               ),
+              if (isMe) ...[
+                Icon(Icons.check_circle, color: AppTheme.primary, size: iconSize),
+                SizedBox(width: compact ? 3 : 6),
+                Container(
+                  padding: EdgeInsets.all(editPad),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Icon(Icons.edit, color: Colors.white, size: editIcon),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double strokeWidth;
+  final double radius;
+  _DashedBorderPainter({required this.color, required this.strokeWidth, required this.radius});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (strokeWidth <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+
+    // dashed effect
+    final dashWidth = 4.0;
+    final dashSpace = 3.0;
+    for (final metric in path.computeMetrics()) {
+      double distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(
+          metric.extractPath(distance, distance + dashWidth),
+          paint,
+        );
+        distance += dashWidth + dashSpace;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
+

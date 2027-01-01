@@ -480,15 +480,31 @@ class _HomeScreenState extends State<HomeScreen>
                         child: ScaleTransition(
                           scale: _bellScale,
                           child: Stack(
+                            clipBehavior: Clip.none,
                             children: [
-                              const Icon(Icons.notifications, size: 22, color: Color(0xFFFF4D8D)),
+                              const Icon(Icons.notifications, size: 20, color: Color(0xFFFF4D8D)),
                               if (unread > 0)
                                 Positioned(
-                                  right: 0, top: 0,
+                                  right: -5,
+                                  top: -5,
                                   child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                                    child: Text("$unread", style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold)),
+                                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.redAccent,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.white, width: 1.2),
+                                    ),
+                                    child: Text(
+                                      unread > 99 ? "99+" : "$unread",
+                                      style: const TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.white,
+                                        height: 1.0,
+                                      ),
+                                    ),
                                   ),
                                 ),
                             ],

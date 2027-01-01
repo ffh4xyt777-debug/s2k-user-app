@@ -211,7 +211,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                               _vDivider(),
                               Expanded(child: _statTile(Icons.person, AppTheme.primary, "TYPE", m.matchType)),
                               _vDivider(),
-                              Expanded(child: _statTile(Icons.paid, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
+                              Expanded(child: _statTile(Icons.toll, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
                             ],
                           ),
                         ),
@@ -219,7 +219,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                         IntrinsicHeight(
                           child: Row(
                             children: [
-                              Expanded(child: _statTile(Icons.dangerous, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
+                              Expanded(child: _statTile(Icons.coronavirus, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
                               _vDivider(),
                               Expanded(child: _statTile(Icons.map, Colors.cyanAccent, "MAP", m.mapName)),
                               _vDivider(),
