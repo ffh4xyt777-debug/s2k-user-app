@@ -31,6 +31,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
   Map<String, dynamic>? category;
 
   List<int> bookedSlots = [];
+  String rawBooked = 'none';
   int groupSize = 1;
   int totalSlots = 0;
   String matchType = 'Solo';
@@ -129,6 +130,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             .where((e) => e > 0)
             .toList();
         // ignore: avoid_print
+        rawBooked = "${res['booked_slots']}";
         print("BOOKED_DBG: raw=${res['booked_slots']} parsed=$bookedSlots");
 
         final gs = _asInt(res['group_size'], fallback: 1);
@@ -475,7 +477,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                   children: [
                     const SizedBox(height: 10),
                     Text(
-                      "DEBUG id:${widget.matchId} booked:$bookedSlots joined:${match?['joined_count'] ?? '?'} gs:$groupSize",
+                      "DEBUG id:${widget.matchId} booked:$bookedSlots raw:$rawBooked gs:$groupSize",
                       style: const TextStyle(color: Colors.yellow, fontSize: 12),
                     ),
                     const Text(
