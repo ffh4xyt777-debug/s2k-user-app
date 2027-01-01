@@ -264,8 +264,9 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
                               color: isMe
                                   ? AppTheme.primary
                                   : hasPlayer
-                                      ? Colors.white24
-                                      : Colors.white10,
+                                      ? AppTheme.primary.withOpacity(0.6)
+                                      : AppTheme.primary.withOpacity(0.3),
+                              width: 1.2,
                             ),
                           ),
                           child: Row(

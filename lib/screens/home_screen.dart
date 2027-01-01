@@ -200,16 +200,32 @@ class _HomeScreenState extends State<HomeScreen>
       final results = await Future.wait([
         ApiClient.get("info.php"),
         ApiClient.get("home_data.php"),
+        ApiClient.get("profile_info.php"),
       ]);
 
       final infoRes = results[0];
       final homeRes = results[1];
+      final profileRes = results[2];
 
       if (infoRes['status'] == 'success' || infoRes['success'] == true) {
         user = infoRes['user'] ?? infoRes['data'];
         unread = infoRes['unread_notifications'] ?? 0;
         if (infoRes['welcome_notice'] != null) {
           AppTheme.applyWelcome(infoRes['welcome_notice']);
+        }
+      }
+
+      // Merge balance + winning_balance from profile_info.php
+      if (profileRes['status'] == 'success' && profileRes['user'] != null) {
+        final pUser = Map<String, dynamic>.from(profileRes['user']);
+        if (user == null) {
+          user = pUser;
+        } else {
+          user!['balance'] = pUser['balance'] ?? user!['balance'] ?? 0;
+          user!['winning_balance'] = pUser['winning_balance'] ?? user!['winning_balance'] ?? 0;
+          if ((user!['avatar_url'] ?? '').toString().isEmpty) {
+            user!['avatar_url'] = pUser['avatar_url'] ?? '';
+          }
         }
       }
 
