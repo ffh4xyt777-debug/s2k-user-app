@@ -121,6 +121,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         return;
       }
 
+      print("FULL_RES: $res");
       if (res['status'] == 'success') {
         match = Map<String, dynamic>.from(res['match'] ?? {});
         category = Map<String, dynamic>.from(res['category'] ?? {});
