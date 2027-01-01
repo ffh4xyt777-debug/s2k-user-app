@@ -964,4 +964,40 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       ),
     );
   }
+
+  Widget _squadSlotCell(int s, int gIdx) {
+    final taken = bookedSlots.contains(s);
+    final selected = selectedSlots.contains(s);
+    return GestureDetector(
+      onTap: () => _pickSlot(s, gIdx),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: taken
+              ? const Color(0xFF4A1E1E)
+              : selected
+                  ? AppTheme.primary
+                  : Colors.black,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: taken
+                ? Colors.redAccent.withOpacity(0.5)
+                : selected
+                    ? AppTheme.primary
+                    : Colors.white12,
+          ),
+        ),
+        child: Text(
+          taken ? "—" : "$s",
+          style: TextStyle(
+            color: taken ? Colors.redAccent : Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
+
 }

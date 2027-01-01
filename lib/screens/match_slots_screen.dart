@@ -498,4 +498,160 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
       ),
     );
   }
+
+  Widget _soloGrid(Map<int, Map<String, dynamic>> bySlot) {
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 3.6,
+      ),
+      itemCount: totalSlots,
+      itemBuilder: (_, i) => _slotCell(i + 1, bySlot),
+    );
+  }
+
+  Widget _groupGrid(Map<int, Map<String, dynamic>> bySlot) {
+    final groups = <int, List<int>>{};
+    for (int s = 1; s <= totalSlots; s++) {
+      final g = (s - 1) ~/ groupSize;
+      groups.putIfAbsent(g, () => []).add(s);
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: groupSize == 2 ? 1.55 : 0.95,
+      ),
+      itemCount: groups.length,
+      itemBuilder: (_, idx) {
+        final e = groups.entries.elementAt(idx);
+        final gIdx = e.key;
+        final slots = e.value;
+        return Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E131B),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white10),
+          ),
+          child: Column(
+            children: [
+              Text("${gIdx + 1}", style: const TextStyle(color: Colors.white38, fontSize: 11)),
+              const SizedBox(height: 6),
+              Expanded(
+                child: groupSize == 2
+                    ? Row(
+                        children: slots.map((s) => Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: _slotCell(s, bySlot),
+                          ),
+                        )).toList(),
+                      )
+                    : Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: slots.take(2).map((s) => Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                                  child: _slotCell(s, bySlot),
+                                ),
+                              )).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Expanded(
+                            child: Row(
+                              children: slots.skip(2).take(2).map((s) => Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                                  child: _slotCell(s, bySlot),
+                                ),
+                              )).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _slotCell(int s, Map<int, Map<String, dynamic>> bySlot) {
+    final p = bySlot[s];
+    final hasPlayer = p != null && "${p['ff_ign'] ?? ''}".trim().isNotEmpty;
+    final name = hasPlayer ? "${p['ff_ign']}" : '-------';
+    final isMe = mySlots.contains(s);
+
+    return GestureDetector(
+      onTap: isMe ? () => _editName(s, name) : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0E131B),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isMe
+                ? AppTheme.primary
+                : hasPlayer
+                    ? AppTheme.primary.withOpacity(0.55)
+                    : const Color(0xFF1E3A5F),
+            width: isMe ? 1.6 : 1.2,
+          ),
+          boxShadow: isMe
+              ? [BoxShadow(color: AppTheme.primary.withOpacity(0.25), blurRadius: 8, spreadRadius: 1)]
+              : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 26, height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isMe
+                    ? AppTheme.primary
+                    : hasPlayer
+                        ? AppTheme.primary.withOpacity(0.35)
+                        : const Color(0xFF1A1F29),
+              ),
+              child: Text("$s", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                name,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: hasPlayer ? Colors.white : Colors.white38,
+                  fontWeight: hasPlayer ? FontWeight.bold : FontWeight.normal,
+                  fontStyle: hasPlayer ? FontStyle.normal : FontStyle.italic,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+            if (isMe) ...[
+              Icon(Icons.check_circle, color: AppTheme.primary, size: 16),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(color: AppTheme.primary, borderRadius: BorderRadius.circular(8)),
+                child: const Icon(Icons.edit, color: Colors.white, size: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
 }
