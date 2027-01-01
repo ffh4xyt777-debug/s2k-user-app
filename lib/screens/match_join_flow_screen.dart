@@ -142,23 +142,34 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         entryFee = _asDouble(match!['entry_fee'], fallback: entryFee);
       }
 
-      if (info['status'] == 'success' && info['user'] != null) {
-        balance = _asDouble(info['user']['balance']);
-        winningBalance = _asDouble(info['user']['winning_balance']);
+      Map<String, dynamic>? u;
+      if (info['user'] is Map) {
+        u = Map<String, dynamic>.from(info['user']);
+      } else if (info['data'] is Map) {
+        u = Map<String, dynamic>.from(info['data']);
+      } else if (info['wallet'] is Map) {
+        u = Map<String, dynamic>.from(info['wallet']);
+      }
+      if (u != null) {
+        balance = _asDouble(u['balance']);
+        winningBalance = _asDouble(u['winning_balance']);
       }
 
-      // Fallback: wallet_info.php if balance is zero
       if (balance <= 0 && winningBalance <= 0) {
-        try {
-          final w = await ApiClient.get("wallet_info.php");
-          if (w['status'] == 'success') {
-            final data = w['data'] ?? w['user'] ?? w;
-            if (data is Map) {
-              balance = _asDouble(data['balance']);
-              winningBalance = _asDouble(data['winning_balance']);
+        for (final ep in ["wallet_info.php", "profile_info.php"]) {
+          try {
+            final w = await ApiClient.get(ep);
+            if (w['status'] == 'success') {
+              dynamic data = w['data'] ?? w['user'] ?? w['wallet'] ?? w;
+              if (data is Map && data['user'] is Map) data = data['user'];
+              if (data is Map) {
+                balance = _asDouble(data['balance']);
+                winningBalance = _asDouble(data['winning_balance']);
+                if (balance > 0 || winningBalance > 0) break;
+              }
             }
-          }
-        } catch (_) {}
+          } catch (_) {}
+        }
       }
 
       // Auto slot mode
@@ -537,7 +548,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                           crossAxisCount: 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
-                          childAspectRatio: groupSize == 2 ? 1.55 : 1.15,
+                          childAspectRatio: groupSize == 2 ? 1.55 : 0.95,
                         ),
                         itemCount: groups.length,
                         itemBuilder: (_, idx) {
@@ -617,57 +628,31 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                                             );
                                           }).toList(),
                                         )
-                                      : GridView.builder(
-                                          physics:
-                                              const NeverScrollableScrollPhysics(),
-                                          gridDelegate:
-                                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                            crossAxisCount: 2,
-                                            crossAxisSpacing: 6,
-                                            mainAxisSpacing: 6,
-                                            childAspectRatio: 1.2,
-                                          ),
-                                          itemCount: slots.length,
-                                          itemBuilder: (_, si) {
-                                            final s = slots[si];
-                                            final taken =
-                                                bookedSlots.contains(s);
-                                            final selected =
-                                                selectedSlots.contains(s);
-                                            return GestureDetector(
-                                              onTap: () => _pickSlot(s, gIdx),
-                                              child: Container(
-                                                alignment: Alignment.center,
-                                                decoration: BoxDecoration(
-                                                  color: taken
-                                                      ? const Color(0xFF4A1E1E)
-                                                      : selected
-                                                          ? AppTheme.primary
-                                                          : Colors.black,
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                  border: Border.all(
-                                                    color: taken
-                                                        ? Colors.redAccent
-                                                            .withOpacity(0.5)
-                                                        : selected
-                                                            ? AppTheme.primary
-                                                            : Colors.white12,
-                                                  ),
-                                                ),
-                                                child: Text(
-                                                  taken ? "—" : "$s",
-                                                  style: TextStyle(
-                                                    color: taken
-                                                        ? Colors.redAccent
-                                                        : Colors.white,
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 14,
-                                                  ),
-                                                ),
+                                      : Column(
+                                          children: [
+                                            Expanded(
+                                              child: Row(
+                                                children: slots
+                                                    .take(2)
+                                                    .map((s) => Expanded(
+                                                          child: _squadSlotCell(s, gIdx),
+                                                        ))
+                                                    .toList(),
                                               ),
-                                            );
-                                          },
+                                            ),
+                                            const SizedBox(height: 6),
+                                            Expanded(
+                                              child: Row(
+                                                children: slots
+                                                    .skip(2)
+                                                    .take(2)
+                                                    .map((s) => Expanded(
+                                                          child: _squadSlotCell(s, gIdx),
+                                                        ))
+                                                    .toList(),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                 ),
                               ],

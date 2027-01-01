@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../core/api_client.dart';
 import '../core/theme.dart';
@@ -210,7 +211,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                               _vDivider(),
                               Expanded(child: _statTile(Icons.person, AppTheme.primary, "TYPE", m.matchType)),
                               _vDivider(),
-                              Expanded(child: _statTile(Icons.monetization_on, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
+                              Expanded(child: _statTile(Icons.paid, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
                             ],
                           ),
                         ),
@@ -218,7 +219,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                         IntrinsicHeight(
                           child: Row(
                             children: [
-                              Expanded(child: _statTile(Icons.gps_fixed, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
+                              Expanded(child: _statTile(Icons.dangerous, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
                               _vDivider(),
                               Expanded(child: _statTile(Icons.map, Colors.cyanAccent, "MAP", m.mapName)),
                               _vDivider(),
@@ -272,12 +273,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                           ),
                           onPressed: m.isJoined
                               ? () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => MatchDetailsScreen(matchId: m.id),
-                                    ),
-                                  ).then((_) => _load());
+                                  UserMessage.show(context, "Already joined", type: 'error');
                                 }
                               : () async {
                                   await Navigator.push(
@@ -311,7 +307,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                 children: [
                   Expanded(child: _actionBtn(Icons.group, "SLOTS", () => _openDetailsTab(m, tab: "slots"))),
                   const SizedBox(width: 8),
-                  Expanded(child: _actionBtn(Icons.meeting_room, "ROOM", () => _openDetailsTab(m, tab: "room"))),
+                  Expanded(child: _actionBtn(Icons.meeting_room, "ROOM", () => _showRoomSheet(m))),
                   const SizedBox(width: 8),
                   Expanded(child: _actionBtn(Icons.emoji_events, "PRIZES", () => _showPrizes(m))),
                 ],
@@ -434,7 +430,153 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
   }
 
   void _accessDenied(String msg) {
-    UserMessage.show(context, msg, type: 'error');
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0A121C),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.redAccent, borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Icons.meeting_room, color: Colors.white, size: 24),
+                ),
+                const SizedBox(width: 12),
+                const Text("Room Details", style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A0E0E),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.lock, color: Colors.redAccent, size: 44),
+                  const SizedBox(height: 12),
+                  const Text("Access Denied", style: TextStyle(color: Colors.redAccent, fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 14)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showRoomSheet(MatchModel m) {
+    if (!m.isJoined) {
+      _accessDenied("You're not joined on this match");
+      return;
+    }
+    final hasRoom = m.roomId.trim().isNotEmpty || m.roomPassword.trim().isNotEmpty;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF0A121C),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: hasRoom ? AppTheme.primary : Colors.redAccent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.meeting_room, color: Colors.white, size: 24),
+                ),
+                const SizedBox(width: 12),
+                const Text("Room Details", style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (!hasRoom)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 18),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D1B2A),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.lightBlueAccent.withOpacity(0.45)),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.access_time, color: Colors.lightBlueAccent, size: 44),
+                    const SizedBox(height: 12),
+                    const Text("Room Details Coming Soon", style: TextStyle(color: Colors.lightBlueAccent, fontSize: 20, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    const Text(
+                      "Room ID/Password will be provided 5 minutes before match starts. No notification will be sent, you need to get ID/Password from the app.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              _roomCopyTile("Room ID", m.roomId),
+              const SizedBox(height: 10),
+              _roomCopyTile("Room Password", m.roomPassword),
+            ],
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _roomCopyTile(String label, String value) {
+    final v = value.trim();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141C26),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.primary.withOpacity(0.35)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                const SizedBox(height: 4),
+                Text(
+                  v.isEmpty ? "Not published yet" : v,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.copy, color: Colors.white70, size: 20),
+            onPressed: v.isEmpty
+                ? null
+                : () async {
+                    await Clipboard.setData(ClipboardData(text: v));
+                    if (mounted) UserMessage.show(context, "$label copied", type: 'success');
+                  },
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _prizeBox(String label, double amount, Color color) {
@@ -457,17 +599,17 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
 
   Widget _statTile(IconData icon, Color color, String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 8),
-          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 0.5)),
-          const SizedBox(height: 5),
+          Icon(icon, color: color, size: 19),
+          const SizedBox(height: 4),
+          Text(label, style: const TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.5)),
+          const SizedBox(height: 3),
           Text(
             value,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
             overflow: TextOverflow.ellipsis,
           ),
         ],

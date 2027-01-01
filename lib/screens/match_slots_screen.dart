@@ -235,8 +235,12 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // ---- 2-column slot grid ----
+                // ---- slot grid (Solo / Duo / Squad) ----
                 Expanded(
+                  child: groupSize == 1 ? _soloGrid(bySlot) : _groupGrid(bySlot),
+                ),
+                /* old grid removed */
+                if (false) Expanded(
                   child: GridView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -256,44 +260,76 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
                       return GestureDetector(
                         onTap: isMe ? () => _editName(s, name) : null,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0A0E14),
-                            borderRadius: BorderRadius.circular(10),
+                            color: const Color(0xFF0E131B),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: isMe
                                   ? AppTheme.primary
                                   : hasPlayer
-                                      ? AppTheme.primary.withOpacity(0.6)
-                                      : AppTheme.primary.withOpacity(0.3),
-                              width: 1.2,
+                                      ? AppTheme.primary.withOpacity(0.55)
+                                      : const Color(0xFF1E3A5F),
+                              width: isMe ? 1.6 : 1.2,
                             ),
+                            boxShadow: isMe
+                                ? [
+                                    BoxShadow(
+                                      color: AppTheme.primary.withOpacity(0.25),
+                                      blurRadius: 8,
+                                      spreadRadius: 1,
+                                    ),
+                                  ]
+                                : null,
                           ),
                           child: Row(
                             children: [
-                              Text(
-                                "$s.",
-                                style: TextStyle(
-                                  color: isMe ? AppTheme.primary : Colors.white70,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                              Container(
+                                width: 26,
+                                height: 26,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isMe
+                                      ? AppTheme.primary
+                                      : hasPlayer
+                                          ? const Color(0xFF1E3A5F)
+                                          : const Color(0xFF152233),
+                                ),
+                                child: Text(
+                                  "$s",
+                                  style: TextStyle(
+                                    color: isMe ? Colors.white : const Color(0xFF7FB3D5),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   name,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: hasPlayer ? Colors.white : Colors.white38,
+                                    color: hasPlayer ? Colors.white : const Color(0xFF4A6572),
                                     fontWeight: hasPlayer ? FontWeight.bold : FontWeight.normal,
                                     fontStyle: hasPlayer ? FontStyle.normal : FontStyle.italic,
                                     fontSize: 13,
                                   ),
                                 ),
                               ),
-                              if (isMe)
-                                Icon(Icons.edit, color: AppTheme.primary, size: 16),
+                              if (isMe) ...[
+                                const Icon(Icons.check_circle, color: Color(0xFF2196F3), size: 16),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primary,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Icon(Icons.edit, color: Colors.white, size: 12),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -331,47 +367,134 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
   }
 
   void _editName(int slot, String currentName) {
-    final ctrl = TextEditingController(text: currentName);
+    final ctrl = TextEditingController(text: currentName == '-------' ? '' : currentName);
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF141414),
-        title: Text(
-          "Edit Name (Slot $slot)",
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: ctrl,
-          maxLength: 20,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: "Enter new name",
-            hintStyle: const TextStyle(color: Colors.white38),
-            counterStyle: const TextStyle(color: Colors.white38),
+      barrierColor: Colors.black87,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0E131B),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.primary.withOpacity(0.6), width: 1.4),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.primary.withOpacity(0.25),
+                blurRadius: 24,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary.withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.primary.withOpacity(0.5)),
+                    ),
+                    child: Icon(Icons.edit, color: AppTheme.primary, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Edit Player Name",
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Slot $slot",
+                          style: TextStyle(
+                            color: AppTheme.primary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: ctrl,
+                maxLength: 20,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white, fontSize: 15),
+                decoration: InputDecoration(
+                  hintText: "Enter player name",
+                  hintStyle: const TextStyle(color: Colors.white38),
+                  counterStyle: const TextStyle(color: Colors.white38),
+                  filled: true,
+                  fillColor: const Color(0xFF141C26),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Colors.white12),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: AppTheme.primary, width: 1.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white70,
+                        side: const BorderSide(color: Colors.white24),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text("Cancel", style: TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      onPressed: () async {
+                        final v = ctrl.text.trim();
+                        if (v.length < 3) {
+                          UserMessage.show(context, "Name must be at least 3 characters", type: 'error');
+                          return;
+                        }
+                        Navigator.pop(context);
+                        UserMessage.show(context, "Name update coming soon", type: 'info');
+                      },
+                      child: const Text("Save", style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel", style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primary,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              final v = ctrl.text.trim();
-              if (v.length < 3) {
-                UserMessage.show(context, "Name must be at least 3 characters", type: 'error');
-                return;
-              }
-              Navigator.pop(context);
-              UserMessage.show(context, "Name update coming soon", type: 'info');
-            },
-            child: const Text("Save", style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }

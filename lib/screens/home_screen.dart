@@ -80,7 +80,11 @@ class _HomeScreenState extends State<HomeScreen>
         if (res['status'] == 'success' && res['user'] != null) {
           if (mounted) setState(() {
             user = res['user'];
-            unread = res['unread_notifications'] ?? unread;
+            dynamic u = res['unread_notifications'] ?? res['unread'] ?? res['unread_count'] ?? res['notification_count'];
+            if (u == null && res['user'] is Map) {
+              u = res['user']['unread_notifications'] ?? res['user']['unread'];
+            }
+            unread = int.tryParse('$u') ?? unread;
           });
         }
       } catch (_) {}
@@ -209,7 +213,11 @@ class _HomeScreenState extends State<HomeScreen>
 
       if (infoRes['status'] == 'success' || infoRes['success'] == true) {
         user = infoRes['user'] ?? infoRes['data'];
-        unread = infoRes['unread_notifications'] ?? 0;
+        dynamic u = infoRes['unread_notifications'] ?? infoRes['unread'] ?? infoRes['unread_count'] ?? infoRes['notification_count'];
+        if (u == null && infoRes['user'] is Map) {
+          u = infoRes['user']['unread_notifications'] ?? infoRes['user']['unread'];
+        }
+        unread = int.tryParse('$u') ?? 0;
         if (infoRes['welcome_notice'] != null) {
           AppTheme.applyWelcome(infoRes['welcome_notice']);
         }
@@ -349,6 +357,15 @@ class _HomeScreenState extends State<HomeScreen>
     await Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()));
     _refresh();
     if (mounted) setState(() => unread = 0);
+    try {
+      final infoRes = await ApiClient.get("info.php");
+      dynamic u = infoRes['unread_notifications'] ?? infoRes['unread'] ?? infoRes['unread_count'];
+      if (u == null && infoRes['user'] is Map) {
+        u = infoRes['user']['unread_notifications'] ?? infoRes['user']['unread'];
+      }
+      final v = int.tryParse('$u') ?? 0;
+      if (v > 0 && mounted) setState(() => unread = v);
+    } catch (_) {}
     WidgetsBinding.instance.addObserver(this);
     _restoreCache();
     _restorePrefsCache();
