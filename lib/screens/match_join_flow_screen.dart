@@ -131,7 +131,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             .where((e) => e > 0)
             .toList();
         // ignore: avoid_print
-        rawBooked = "${res['booked_slots']}";
+        rawBooked = "${res['booked_slots']} | keys=${res.keys.toList()}";
         print("BOOKED_DBG: raw=${res['booked_slots']} parsed=$bookedSlots");
 
         final gs = _asInt(res['group_size'], fallback: 1);
