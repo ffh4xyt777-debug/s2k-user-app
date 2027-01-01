@@ -679,6 +679,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
     );
   }
 
+}
 class _DashedBorderPainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
