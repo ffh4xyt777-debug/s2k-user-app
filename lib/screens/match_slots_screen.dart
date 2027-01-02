@@ -686,7 +686,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
               ),
               if (isMe) ...[
                 const SizedBox(width: 3),
-                const Icon(
+                Icon(
                   Icons.check_circle,
                   color: AppTheme.primary,
                   size: 14,

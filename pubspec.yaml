@@ -7,7 +7,7 @@ environment:
   sdk: '>=3.4.0 <4.0.0'
 
 dependencies:
-  font_awesome_flutter: ^10.9.0
+  font_awesome_flutter: 10.8.0
   crypto: ^3.0.6
   flutter:
     sdk: flutter
