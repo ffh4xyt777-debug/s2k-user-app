@@ -108,6 +108,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       final info = await ApiClient.get("info.php");
       final slotRes =
           await ApiClient.get("slot.php?match_id=${widget.matchId}");
+      rawBooked = "status=${slotRes['status']}, keys=${slotRes.keys.toList()}, booked_slots=${slotRes['booked_slots']}";
 
       // Process booked slots from slot.php only (independent of match_details)
       if (slotRes['status'] == 'success') {
