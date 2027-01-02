@@ -108,7 +108,14 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       final info = await ApiClient.get("info.php");
       final slotRes =
           await ApiClient.get("slot.php?match_id=${widget.matchId}");
-      rawBooked = "slot.php status=${slotRes['status']} msg=${slotRes['message']} booked=${slotRes['booked_slots']}";
+
+      // Process booked slots from slot.php only (independent of match_details)
+      if (slotRes['status'] == 'success') {
+        bookedSlots = (slotRes['booked_slots'] ?? [])
+            .map<int>((e) => _asInt(e))
+            .where((e) => e > 0)
+            .toList();
+      }
 
       if (res['status'] != 'success' &&
           (res['message'] ?? '')
@@ -129,29 +136,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         match = Map<String, dynamic>.from(res['match'] ?? {});
         category = Map<String, dynamic>.from(res['category'] ?? {});
 
-        // ignore: avoid_print
-        print("RES_KEYS: ${res.keys.toList()}");
-        // ignore: avoid_print
-        print("RES_BOOKED: ${res['booked_slots']}");
-        bookedSlots = (res['booked_slots'] ?? [])
-            .map<int>((e) => _asInt(e))
-            .where((e) => e > 0)
-            .toList();
-        // Sketchware-style: slot.php as separate source for booked slots
-        if (slotRes['status'] == 'success') {
-          final sBooked = (slotRes['booked_slots'] ?? [])
-              .map<int>((e) => _asInt(e))
-              .where((e) => e > 0)
-              .toList();
-          if (sBooked.isNotEmpty) {
-            bookedSlots = sBooked;
-          }
-        }
-        // ignore: avoid_print
-        print("DETAILS_FULL: status=${res['status']} keys=${res.keys.toList()} booked=${res['booked_slots']} parsed=$bookedSlots");
-        // ignore: avoid_print
-        rawBooked = "${res['booked_slots']} | keys=${res.keys.toList()}";
-        print("BOOKED_DBG: raw=${res['booked_slots']} parsed=$bookedSlots");
+        // Only use slot.php for booked slots (match_details no longer sends booked_slots)
 
         final gs = _asInt(res['group_size'], fallback: 1);
         if (gs >= 1) groupSize = gs;
