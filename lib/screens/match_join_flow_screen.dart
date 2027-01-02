@@ -110,12 +110,18 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
           await ApiClient.get("slot.php?match_id=${widget.matchId}");
       rawBooked = "status=${slotRes['status']}, keys=${slotRes.keys.toList()}, booked_slots=${slotRes['booked_slots']}";
 
-      // Process booked slots from slot.php only (independent of match_details)
+      // Process booked slots safely without map/where type inference
+      bookedSlots.clear();
       if (slotRes['status'] == 'success') {
-        bookedSlots = (slotRes['booked_slots'] ?? [])
-            .map<int>((e) => _asInt(e))
-            .where((e) => e > 0)
-            .toList();
+        final rawSlots = slotRes['booked_slots'];
+        if (rawSlots is List) {
+          for (final e in rawSlots) {
+            final slot = _asInt(e);
+            if (slot > 0 && !bookedSlots.contains(slot)) {
+              bookedSlots.add(slot);
+            }
+          }
+        }
       }
       rawBooked = "type=${slotRes['booked_slots']?.runtimeType}, parsed=$bookedSlots";
 
