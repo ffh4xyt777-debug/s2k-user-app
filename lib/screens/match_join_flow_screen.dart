@@ -31,7 +31,6 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
   Map<String, dynamic>? category;
 
   List<int> bookedSlots = [];
-  String rawBooked = 'none';
   int groupSize = 1;
   int totalSlots = 0;
   String matchType = 'Solo';
@@ -103,12 +102,14 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
     }
 
     try {
-      final res =
-          await ApiClient.get("match_details.php?match_id=${widget.matchId}");
-      final info = await ApiClient.get("info.php");
-      final slotRes =
-          await ApiClient.get("slot.php?match_id=${widget.matchId}");
-      rawBooked = "status=${slotRes['status']}, keys=${slotRes.keys.toList()}, booked_slots=${slotRes['booked_slots']}";
+      final results = await Future.wait([
+        ApiClient.get("match_details.php?match_id=${widget.matchId}"),
+        ApiClient.get("info.php"),
+        ApiClient.get("slot.php?match_id=${widget.matchId}"),
+      ]);
+      final res = results[0];
+      final info = results[1];
+      final slotRes = results[2];
 
       // Process booked slots safely without map/where type inference
       bookedSlots.clear();
@@ -123,7 +124,6 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
           }
         }
       }
-      rawBooked = "type=${slotRes['booked_slots']?.runtimeType}, parsed=$bookedSlots";
 
       if (res['status'] != 'success' &&
           (res['message'] ?? '')
@@ -500,10 +500,6 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      "DBG: booked=${bookedSlots.length} | raw=$rawBooked",
-                      style: const TextStyle(color: Colors.amber, fontSize: 11),
-                    ),
                     const SizedBox(height: 6),
                     Text(
                       groupSize == 1
