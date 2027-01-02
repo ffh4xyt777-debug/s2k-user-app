@@ -117,6 +117,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             .where((e) => e > 0)
             .toList();
       }
+      rawBooked = "type=${slotRes['booked_slots']?.runtimeType}, parsed=$bookedSlots";
 
       if (res['status'] != 'success' &&
           (res['message'] ?? '')
@@ -204,7 +205,9 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
 
         if (assigned) step = 2;
       }
-    } catch (_) {}
+    } catch (e) {
+      rawBooked = "LOAD_ERROR: $e";
+    }
 
     if (mounted) setState(() => loading = false);
   }
