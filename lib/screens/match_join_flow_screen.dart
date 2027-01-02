@@ -126,6 +126,10 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
         match = Map<String, dynamic>.from(res['match'] ?? {});
         category = Map<String, dynamic>.from(res['category'] ?? {});
 
+        // ignore: avoid_print
+        print("RES_KEYS: ${res.keys.toList()}");
+        // ignore: avoid_print
+        print("RES_BOOKED: ${res['booked_slots']}");
         bookedSlots = (res['booked_slots'] ?? [])
             .map<int>((e) => _asInt(e))
             .where((e) => e > 0)
