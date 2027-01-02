@@ -106,6 +106,8 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
       final res =
           await ApiClient.get("match_details.php?match_id=${widget.matchId}");
       final info = await ApiClient.get("info.php");
+      final slotRes =
+          await ApiClient.get("slot.php?match_id=${widget.matchId}");
 
       if (res['status'] != 'success' &&
           (res['message'] ?? '')
@@ -134,6 +136,16 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             .map<int>((e) => _asInt(e))
             .where((e) => e > 0)
             .toList();
+        // Sketchware-style: slot.php as separate source for booked slots
+        if (slotRes['status'] == 'success') {
+          final sBooked = (slotRes['booked_slots'] ?? [])
+              .map<int>((e) => _asInt(e))
+              .where((e) => e > 0)
+              .toList();
+          if (sBooked.isNotEmpty) {
+            bookedSlots = sBooked;
+          }
+        }
         // ignore: avoid_print
         print("DETAILS_FULL: status=${res['status']} keys=${res.keys.toList()} booked=${res['booked_slots']} parsed=$bookedSlots");
         // ignore: avoid_print
