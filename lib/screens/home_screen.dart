@@ -1451,24 +1451,7 @@ class _ProfileViewState extends State<_ProfileView>
             Positioned(
               right: 16,
               bottom: 16,
-              child: GestureDetector(
-                onTap: _openSupport,
-                child: Container(
-                  width: 56, height: 56,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.primary.withOpacity(0.5),
-                        blurRadius: 16,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.chat_bubble, color: Colors.white, size: 26),
-                ),
-              ),
+              child: _FloatingSupportButton(onTap: _openSupport),
             ),
           ],
         ),
