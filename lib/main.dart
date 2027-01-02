@@ -20,6 +20,7 @@ class S2KTourApp extends StatelessWidget {
     return MaterialApp(
       title: AppTheme.appName,
       debugShowCheckedModeBanner: false,
+      navigatorKey: ApiClient.navigatorKey,
       theme: AppTheme.build(),
       home: const SplashScreen(),
       routes: {

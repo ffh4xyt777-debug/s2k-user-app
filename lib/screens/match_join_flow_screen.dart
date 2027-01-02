@@ -9,6 +9,7 @@ class MatchJoinFlowScreen extends StatefulWidget {
   final int? groupSizeHint;
   final double? entryFeeHint;
   final String? matchTypeHint;
+  final List<int>? bookedSlotsHint;
 
   const MatchJoinFlowScreen({
     super.key,
@@ -17,6 +18,7 @@ class MatchJoinFlowScreen extends StatefulWidget {
     this.groupSizeHint,
     this.entryFeeHint,
     this.matchTypeHint,
+    this.bookedSlotsHint,
   });
 
   @override
@@ -63,6 +65,14 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
     }
     if (widget.matchTypeHint != null && widget.matchTypeHint!.isNotEmpty) {
       matchType = widget.matchTypeHint!;
+    }
+
+    if (widget.bookedSlotsHint != null) {
+      bookedSlots = List<int>.from(widget.bookedSlotsHint!);
+    }
+
+    if (totalSlots > 0) {
+      loading = false;
     }
 
     _load();

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../core/api_client.dart';
@@ -211,7 +212,7 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                               _vDivider(),
                               Expanded(child: _statTile(Icons.person, AppTheme.primary, "TYPE", m.matchType)),
                               _vDivider(),
-                              Expanded(child: _statTile(Icons.toll, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
+                              Expanded(child: _statTile(FontAwesomeIcons.coins, Colors.greenAccent, "FEE", "${m.entryFee.toStringAsFixed(0)} TK")),
                             ],
                           ),
                         ),
@@ -219,9 +220,9 @@ class _MatchesListScreenState extends State<MatchesListScreen> {
                         IntrinsicHeight(
                           child: Row(
                             children: [
-                              Expanded(child: _statTile(Icons.coronavirus, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
+                              Expanded(child: _statTile(FontAwesomeIcons.skullCrossbones, Colors.redAccent, "KILL", "${m.perKill.toStringAsFixed(0)} TK")),
                               _vDivider(),
-                              Expanded(child: _statTile(Icons.map, Colors.cyanAccent, "MAP", m.mapName)),
+                              Expanded(child: _statTile(FontAwesomeIcons.mapLocationDot, Colors.cyanAccent, "MAP", m.mapName)),
                               _vDivider(),
                               Expanded(child: _statTile(Icons.remove_red_eye_outlined, Colors.purpleAccent, "POV", m.pov)),
                             ],

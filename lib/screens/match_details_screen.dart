@@ -93,6 +93,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
         groupSizeHint: groupSize,
         entryFeeHint: match?.entryFee,
         matchTypeHint: match?.matchType,
+        bookedSlotsHint: bookedSlots,
       ),
       ),
     );
@@ -101,7 +102,7 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
 
   void _openSlots() {
     if (!isJoined) {
-      UserMessage.show(context, "Join the match first to see players", type: 'error');
+      UserMessage.show(context, "Please join the match first to view slots.", type: 'error');
       return;
     }
     Navigator.push(

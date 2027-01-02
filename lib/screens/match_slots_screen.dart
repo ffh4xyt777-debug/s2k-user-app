@@ -523,9 +523,10 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
     return GridView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 14),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 1,
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: groupSize == 2 ? 3.2 : 2.2,
+        childAspectRatio: groupSize == 2 ? 2.25 : 1.55,
       ),
       itemCount: groups.length,
       itemBuilder: (_, idx) {
@@ -534,7 +535,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
         final slots = e.value;
 
         return Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: const Color(0xFF0E131B),
             borderRadius: BorderRadius.circular(16),
@@ -545,21 +546,47 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
               Text(
                 "Group ${gIdx + 1}",
                 style: const TextStyle(
-                  color: Colors.white60,
-                  fontSize: 13,
+                  color: Colors.white54,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 5),
               Expanded(
-                child: Column(
-                  children: [
-                    for (int i = 0; i < slots.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 6),
-                      Expanded(child: _slotCell(slots[i], bySlot)),
-                    ],
-                  ],
-                ),
+                child: groupSize == 2
+                    ? Row(
+                        children: slots.map((s) => Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: _slotCell(s, bySlot),
+                          ),
+                        )).toList(),
+                      )
+                    : Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: slots.take(2).map((s) => Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                                  child: _slotCell(s, bySlot),
+                                ),
+                              )).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Expanded(
+                            child: Row(
+                              children: slots.skip(2).take(2).map((s) => Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                                  child: _slotCell(s, bySlot),
+                                ),
+                              )).toList(),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
             ],
           ),
@@ -573,30 +600,18 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
     final hasPlayer = p != null && "${p['ff_ign'] ?? ''}".trim().isNotEmpty;
     final name = hasPlayer ? "${p['ff_ign']}" : '-------';
     final isMe = mySlots.contains(s);
-    final compact = groupSize > 1;
 
-    final Color borderColor = isMe
+    final borderColor = isMe
         ? AppTheme.primary
         : hasPlayer
             ? Colors.white24
             : Colors.white12;
 
-    final Color badgeColor = isMe
+    final badgeColor = isMe
         ? AppTheme.primary
         : hasPlayer
             ? Colors.white24
             : Colors.white10;
-
-    final Color numberColor = isMe ? Colors.white : (hasPlayer ? Colors.white70 : Colors.white38);
-    final Color nameColor = isMe ? Colors.white : (hasPlayer ? Colors.white : Colors.white38);
-
-    final double badgeSize = compact ? 26 : 28;
-    final double numberFont = compact ? 11 : 12;
-    final double nameFont = compact ? 13 : 13;
-    final double iconSize = compact ? 16 : 18;
-    final double editPad = compact ? 5 : 6;
-    final double editIcon = compact ? 12 : 13;
-    final double hPad = compact ? 10 : 10;
 
     return GestureDetector(
       onTap: isMe ? () => _editName(s, name) : null,
@@ -607,49 +622,87 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
           radius: 10,
         ),
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: hPad),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: const Color(0xFF0A1220),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: isMe ? Colors.transparent : borderColor, width: 1),
+            border: Border.all(
+              color: isMe ? Colors.transparent : borderColor,
+              width: 1,
+            ),
             boxShadow: isMe
-                ? [BoxShadow(color: AppTheme.primary.withOpacity(0.3), blurRadius: 10, spreadRadius: 1)]
+                ? [
+                    BoxShadow(
+                      color: AppTheme.primary.withOpacity(0.28),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ]
                 : null,
           ),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: badgeSize,
-                height: badgeSize,
+                width: 24,
+                height: 24,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: badgeColor),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: badgeColor,
+                ),
                 child: Text(
                   "$s",
-                  style: TextStyle(color: numberColor, fontWeight: FontWeight.bold, fontSize: numberFont),
-                ),
-              ),
-              SizedBox(width: compact ? 5 : 10),
-              Expanded(
-                child: Text(
-                  name,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: nameColor,
-                    fontWeight: isMe ? FontWeight.bold : FontWeight.w500,
-                    fontSize: nameFont,
+                    color: isMe
+                        ? Colors.white
+                        : hasPlayer
+                            ? Colors.white70
+                            : Colors.white38,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
                   ),
                 ),
               ),
-              if (isMe && !compact) ...[
-                Icon(Icons.check_circle, color: AppTheme.primary, size: iconSize),
-                SizedBox(width: compact ? 3 : 6),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isMe
+                        ? Colors.white
+                        : hasPlayer
+                            ? Colors.white
+                            : Colors.white38,
+                    fontWeight: isMe ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              if (isMe) ...[
+                const SizedBox(width: 3),
+                const Icon(
+                  Icons.check_circle,
+                  color: AppTheme.primary,
+                  size: 14,
+                ),
+                const SizedBox(width: 3),
                 Container(
-                  padding: EdgeInsets.all(editPad),
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: AppTheme.primary,
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Icon(Icons.edit, color: Colors.white, size: editIcon),
+                  child: const Icon(
+                    Icons.edit,
+                    color: Colors.white,
+                    size: 10,
+                  ),
                 ),
               ],
             ],
@@ -658,6 +711,7 @@ class _MatchSlotsScreenState extends State<MatchSlotsScreen> {
       ),
     );
   }
+
 
 }
 class _DashedBorderPainter extends CustomPainter {

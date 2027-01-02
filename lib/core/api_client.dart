@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,9 @@ class ApiClient {
   static String? username;
   static String? s2kId;
   static String? token;
+
+  // গ্লোবাল navigatorKey — 401 হলে লগইন পেজে পাঠানোর জন্য
+  static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -51,11 +55,31 @@ class ApiClient {
         if (token != null && token!.isNotEmpty) "Authorization": "Bearer $token",
       };
 
+  // 401 হ্যান্ডলিং — টোকেন অকার্যকর হলে লগইন পেজে পাঠায়
+  static Future<void> _handleUnauthorized() async {
+    await logout();
+    final ctx = navigatorKey.currentContext;
+    if (ctx != null) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(
+          content: Text("Session expired. Please login again."),
+          backgroundColor: Color(0xFF3D1414),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+    navigatorKey.currentState?.pushNamedAndRemoveUntil('/login', (route) => false);
+  }
+
   static Future<Map<String, dynamic>> get(String path) async {
     final res = await http.get(
       Uri.parse("$baseUrl/$path"),
       headers: _headers,
     );
+    if (res.statusCode == 401) {
+      await _handleUnauthorized();
+      return {"status": "error", "message": "Session expired"};
+    }
     if (res.statusCode >= 400) {
       try {
         final err = jsonDecode(res.body);
@@ -74,6 +98,10 @@ class ApiClient {
       headers: _headers,
       body: jsonEncode(body),
     );
+    if (res.statusCode == 401) {
+      await _handleUnauthorized();
+      return {"status": "error", "message": "Session expired"};
+    }
     if (res.statusCode >= 400) {
       try {
         final err = jsonDecode(res.body);
@@ -99,6 +127,11 @@ class ApiClient {
 
     final streamed = await request.send();
     final res = await http.Response.fromStream(streamed);
+
+    if (res.statusCode == 401) {
+      await _handleUnauthorized();
+      return {"status": "error", "message": "Session expired"};
+    }
     if (res.statusCode >= 400) {
       try {
         final err = jsonDecode(res.body);

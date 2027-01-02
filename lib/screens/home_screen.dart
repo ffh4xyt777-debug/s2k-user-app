@@ -723,7 +723,7 @@ class _HomeScreenState extends State<HomeScreen>
                         child: Icon(
                           items[i]['icon'] as IconData,
                           color: selected ? AppTheme.primary : Colors.white54,
-                          size: 20,
+                          size: 26,
                         ),
                       ),
                       const SizedBox(height: 2),
