@@ -493,7 +493,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      "DBG: booked=${bookedSlots.length} total=$totalSlots",
+                      "DBG: booked=${bookedSlots.length} | raw=$rawBooked",
                       style: const TextStyle(color: Colors.amber, fontSize: 11),
                     ),
                     const SizedBox(height: 6),
