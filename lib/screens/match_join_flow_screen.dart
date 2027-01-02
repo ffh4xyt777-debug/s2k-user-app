@@ -211,9 +211,7 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
 
         if (assigned) step = 2;
       }
-    } catch (e) {
-      rawBooked = "LOAD_ERROR: $e";
-    }
+    } catch (_) {}
 
     if (mounted) setState(() => loading = false);
   }
