@@ -27,6 +27,8 @@ class ApiClient {
     if (authToken != null) {
       await prefs.setString('auth_token', authToken);
       token = authToken;
+      // ignore: avoid_print
+      print("USER_TOKEN_DBG: $authToken");
     }
     userId = id;
     username = name;
