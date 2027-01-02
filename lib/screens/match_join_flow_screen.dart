@@ -479,10 +479,6 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
                     const SizedBox(height: 10),
-                    Text(
-        // ignore: avoid_print
-                      style: const TextStyle(color: Colors.yellow, fontSize: 12),
-                    ),
                     const Text(
                       "Select Your Slot",
                       style: TextStyle(
