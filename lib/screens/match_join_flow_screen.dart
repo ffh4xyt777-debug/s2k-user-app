@@ -131,6 +131,8 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
             .where((e) => e > 0)
             .toList();
         // ignore: avoid_print
+        print("DETAILS_FULL: status=${res['status']} keys=${res.keys.toList()} booked=${res['booked_slots']} parsed=$bookedSlots");
+        // ignore: avoid_print
         rawBooked = "${res['booked_slots']} | keys=${res.keys.toList()}";
         print("BOOKED_DBG: raw=${res['booked_slots']} parsed=$bookedSlots");
 
@@ -479,7 +481,6 @@ class _MatchJoinFlowScreenState extends State<MatchJoinFlowScreen> {
                     const SizedBox(height: 10),
                     Text(
         // ignore: avoid_print
-        print("DETAILS_FULL: status=${res['status']} keys=${res.keys.toList()} booked=${res['booked_slots']}");
                       style: const TextStyle(color: Colors.yellow, fontSize: 12),
                     ),
                     const Text(
